@@ -28,14 +28,50 @@
       --ui: Figtree, system-ui, sans-serif;
       --rank: Fraunces, Georgia, serif;
     }
-    @media (min-width: 800px) {
+    @media (min-width: 800px) and (min-height: 600px) {
       :root { --card-w: 72px; --card-h: 104px; }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      :root { --card-w: 52px; --card-h: 74px; }
+      .idea-bar {
+        padding-top: calc(6px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        padding-bottom: 2px;
+      }
+      .hud {
+        margin-top: calc(30px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        padding: 2px 12px 2px;
+      }
+      .turn-pill { padding: 6px 12px; font-size: 12px; }
+      .wild-badge .mini-face { width: 28px; height: 40px; }
+      .wild-badge .mini-rank { font-size: 13px; }
+      .board { gap: 2px 6px; padding: 0 4px; }
+      .pool { width: 78px; height: 78px; }
+      .pond-count { font-size: 1.25rem; }
+      .stack, .stack .card.is-back { width: 30px; height: 42px; }
+      .fan { height: 32px; }
+      .fan .card.is-back { width: 22px; height: 32px; }
+      .slot { width: 18px; height: 22px; }
+      .you-tray { padding: 0 8px 0; }
+      .toast-row { min-height: 22px; padding-bottom: 2px; }
+      .hand { min-height: calc(var(--card-h) + 16px); }
+      .seat { padding: 2px 6px; min-width: 72px; gap: 2px; }
     }
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
+      width: 100%;
       height: 100%;
-      background: var(--cream);
+      height: 100svh;
+      height: 100dvh;
+      height: var(--app-h, 100dvh);
+      min-height: 100%;
+      min-height: 100svh;
+      min-height: 100dvh;
+      min-height: var(--app-h, 100dvh);
+      max-height: 100%;
+      max-height: 100dvh;
+      max-height: var(--app-h, 100dvh);
+      background: var(--felt);
       color: var(--ink);
       overflow: hidden;
       font-family: var(--ui);
@@ -44,8 +80,18 @@
     button { font: inherit; color: inherit; }
     .table {
       position: relative;
+      width: 100%;
+      height: 100%;
+      height: 100svh;
       height: 100dvh;
+      height: var(--app-h, 100dvh);
+      min-height: 100%;
+      min-height: 100svh;
+      min-height: 100dvh;
+      min-height: var(--app-h, 100dvh);
+      max-height: 100%;
       max-height: 100dvh;
+      max-height: var(--app-h, 100dvh);
       overflow: hidden;
       display: flex;
       flex-direction: column;
@@ -53,13 +99,13 @@
         radial-gradient(ellipse 90% 70% at 50% 38%, #4a6b53 0%, var(--felt) 58%, #35543e 100%);
       color: var(--paper);
     }
-    @media (min-width: 800px) {
-      body { display: flex; justify-content: center; background: var(--cream); }
+    @media (min-width: 800px) and (min-height: 600px) {
+      body { display: flex; justify-content: center; }
       .table { width: 100%; max-width: 720px; }
     }
     .idea-bar {
       color: var(--paper);
-      padding-top: calc(10px + env(safe-area-inset-top, 0px));
+      padding-top: calc(10px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
       padding-left: calc(16px + env(safe-area-inset-left, 0px));
       padding-right: calc(16px + env(safe-area-inset-right, 0px));
     }
@@ -71,7 +117,7 @@
       justify-content: space-between;
       gap: 10px;
       flex-shrink: 0;
-      margin-top: calc(42px + env(safe-area-inset-top, 0px));
+      margin-top: calc(42px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
       padding: 4px 14px 6px;
     }
     .turn-pill {
@@ -304,9 +350,10 @@
       justify-content: center;
       align-items: flex-end;
       gap: 4px;
-      padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px));
+      padding: 0 8px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--vv-bottom, 0px)));
       min-height: calc(var(--card-h) + 28px);
-      overflow: visible;
+      width: 100%;
+      overflow: hidden;
     }
     .rank-group {
       position: relative;
@@ -447,7 +494,7 @@
       justify-content: flex-end;
       align-items: center;
       z-index: 20;
-      padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+      padding: 20px 20px calc(20px + max(env(safe-area-inset-bottom, 0px), var(--vv-bottom, 0px)));
     }
     .win-overlay.is-on { display: flex; }
     .win-card {
@@ -525,7 +572,7 @@
     }
     .settings-pop {
       position: absolute;
-      top: calc(44px + env(safe-area-inset-top, 0px));
+      top: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
       right: calc(10px + env(safe-area-inset-right, 0px));
       z-index: 8;
       background: var(--paper);
@@ -695,8 +742,8 @@
     <div class="settings-pop" id="settings-pop" hidden role="dialog" aria-label="Settings">
       <div class="settings-label">Ask mode</div>
       <div class="ask-toggle" data-ask-toggle role="radiogroup" aria-label="Ask mode">
-        <button type="button" role="radio" data-ask-mode="one" aria-checked="true">Ask one</button>
-        <button type="button" role="radio" data-ask-mode="all" aria-checked="false">Ask all</button>
+        <button type="button" role="radio" data-ask-mode="one" aria-checked="false">Ask one</button>
+        <button type="button" role="radio" data-ask-mode="all" aria-checked="true">Ask all</button>
       </div>
     </div>
     <div class="hud">
@@ -736,8 +783,8 @@
       <div class="win-settings">
         <div class="settings-label">Ask mode</div>
         <div class="ask-toggle" data-ask-toggle role="radiogroup" aria-label="Ask mode">
-          <button type="button" role="radio" data-ask-mode="one" aria-checked="true">Ask one</button>
-          <button type="button" role="radio" data-ask-mode="all" aria-checked="false">Ask all</button>
+          <button type="button" role="radio" data-ask-mode="one" aria-checked="false">Ask one</button>
+          <button type="button" role="radio" data-ask-mode="all" aria-checked="true">Ask all</button>
         </div>
       </div>
       <button type="button" data-action="again">Play again</button>
@@ -761,7 +808,7 @@
         const v = localStorage.getItem(ASK_MODE_KEY);
         if (v === "all" || v === "one") return v;
       } catch (err) {}
-      return "one";
+      return "all";
     }
     let askMode = loadAskMode();
     const FISH = '<svg viewBox="0 0 48 32" aria-hidden="true"><path fill="currentColor" d="M30 16c0 7-6.5 12-14.5 12C8 28 2 22.5 2 16S8 4 15.5 4C23.5 4 30 9 30 16z"/><path fill="currentColor" d="M29 16l17-10v20L29 16z"/><circle cx="14" cy="13" r="2.3" fill="#fffaf3"/><path d="M10 18c2.4 3 7 3 9.2 0" fill="none" stroke="#fffaf3" stroke-width="1.7" stroke-linecap="round"/></svg>';
@@ -1320,18 +1367,69 @@
       overlay.classList.add("is-on");
     }
 
+    function viewportHeight() {
+      const nums = [window.innerHeight, document.documentElement.clientHeight];
+      if (window.visualViewport && window.visualViewport.height) {
+        nums.push(Math.round(window.visualViewport.height + (window.visualViewport.offsetTop || 0)));
+      }
+      return Math.max.apply(null, nums.filter(function (n) { return n && n > 0; }));
+    }
+    function viewportWidth() {
+      const nums = [window.innerWidth, document.documentElement.clientWidth];
+      if (window.visualViewport && window.visualViewport.width) {
+        nums.push(Math.round(window.visualViewport.width));
+      }
+      return Math.max.apply(null, nums.filter(function (n) { return n && n > 0; }));
+    }
+    function applyViewport() {
+      const h = viewportHeight();
+      const w = viewportWidth();
+      const root = document.documentElement;
+      root.style.setProperty("--app-h", h + "px");
+      root.style.setProperty("--app-w", w + "px");
+      const vv = window.visualViewport;
+      const top = vv && vv.offsetTop ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+      const bottom = (vv && vv.height)
+        ? Math.max(0, Math.round((window.innerHeight || h) - vv.height - (vv.offsetTop || 0)))
+        : 0;
+      root.style.setProperty("--vv-top", top + "px");
+      root.style.setProperty("--vv-bottom", bottom + "px");
+    }
     function fitHand() {
       const el = document.getElementById("hand");
+      if (!el) return;
       el.style.transform = "";
-      const avail = el.clientWidth;
-      const w = el.scrollWidth;
-      if (avail > 0 && w > avail) {
+      const pad = 4;
+      const avail = el.clientWidth - pad;
+      if (avail <= 0) return;
+      const kids = el.querySelectorAll(".rank-group, .card");
+      if (!kids.length) return;
+      let minL = Infinity, maxR = -Infinity;
+      kids.forEach(function (c) {
+        const r = c.getBoundingClientRect();
+        if (r.width <= 0) return;
+        if (r.left < minL) minL = r.left;
+        if (r.right > maxR) maxR = r.right;
+      });
+      const w = maxR - minL;
+      if (w > avail) {
         el.style.transformOrigin = "bottom center";
         el.style.transform = "scale(" + (avail / w) + ")";
       }
     }
+    function relayout() {
+      applyViewport();
+      if (state) fitHand();
+    }
+    function scheduleLayout() {
+      clearTimeout(scheduleLayout._soon);
+      clearTimeout(scheduleLayout._later);
+      scheduleLayout._soon = setTimeout(relayout, 50);
+      scheduleLayout._later = setTimeout(relayout, 300);
+    }
     function render() {
       if (!state) return;
+      applyViewport();
       document.getElementById("turn-pill").textContent = state.turnText;
       renderWild();
       renderSeat("pip");
@@ -1381,6 +1479,7 @@
     async function beginTurn(g, id) {
       if (gen !== g || state.phase === "over") return;
       hideBubbles();
+      state.turn = id;
       if (id !== "you") {
         const openingLays = takePlayLays(state, id);
         if (openingLays.length) {
@@ -1515,7 +1614,11 @@
         const laid = takePlayLays(state, askerId);
         await flyLaidSets(g, askerId, laid);
         if (gen !== g) return;
-        await finishSuccessfulAsk(g, askerId);
+        if (maybeEnd(state)) return;
+        state.luckyFishReady = true;
+        state.inLuckyFishTurn = false;
+        state.skippedStreak = 0;
+        await endTurn(g, askerId);
         return;
       }
 
@@ -2044,7 +2147,17 @@
     });
     syncAskModeUI();
 
-    window.addEventListener("resize", function () { if (state) fitHand(); });
+    applyViewport();
+    window.addEventListener("resize", scheduleLayout);
+    window.addEventListener("orientationchange", scheduleLayout);
+    window.addEventListener("pageshow", scheduleLayout);
+    window.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") scheduleLayout();
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", scheduleLayout);
+      window.visualViewport.addEventListener("scroll", scheduleLayout);
+    }
 
     window.__megaFish = {
       getState: function () { return state; },
@@ -2062,6 +2175,8 @@
       stageReadabilityShot: stageReadabilityShot,
       spokenPhrase: spokenPhrase,
       askBubbleText: askBubbleText,
+      relayout: relayout,
+      scheduleLayout: scheduleLayout,
     };
 
     newGame();
