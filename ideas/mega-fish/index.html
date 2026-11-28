@@ -46,14 +46,14 @@
       .wild-badge .mini-rank { font-size: 13px; }
       .board { gap: 2px 6px; padding: 0 4px; }
       .pool { width: 78px; height: 78px; }
-      .pond-count { font-size: 1.25rem; }
+      .pond-count { font-size: 1.65rem; }
       .stack, .stack .card.is-back { width: 30px; height: 42px; }
       .fan { height: 32px; }
       .fan .card.is-back { width: 22px; height: 32px; }
       .slot { width: 18px; height: 22px; }
       .you-tray { padding: 0 8px 0; }
       .toast-row { min-height: 22px; padding-bottom: 2px; }
-      .hand { min-height: calc(var(--card-h) + 16px); }
+      .hand { min-height: calc(var(--card-h) + 36px); }
       .seat { padding: 2px 6px; min-width: 72px; gap: 2px; }
     }
     * { box-sizing: border-box; }
@@ -303,10 +303,14 @@
       z-index: 1;
       font-family: var(--rank);
       font-weight: 560;
-      font-size: 1.55rem;
+      font-size: 2.6rem;
+      line-height: 1;
       color: var(--paper);
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      tabular-nums: true;
+      font-variant-numeric: tabular-nums;
     }
+    .pool.is-empty .pond-count { opacity: 0.55; }
     .you-tray {
       flex-shrink: 0;
       display: flex;
@@ -345,40 +349,65 @@
       transform: none;
     }
     .hand {
-      flex-shrink: 0;
-      display: flex;
-      justify-content: center;
-      align-items: flex-end;
-      gap: 4px;
-      padding: 0 8px calc(8px + max(env(safe-area-inset-bottom, 0px), var(--vv-bottom, 0px)));
-      min-height: calc(var(--card-h) + 28px);
-      width: 100%;
-      overflow: hidden;
-    }
-    .rank-group {
+      --hand-lift: 18px;
+      --hand-pad-l: max(8px, env(safe-area-inset-left, 0px));
+      --hand-pad-r: max(8px, env(safe-area-inset-right, 0px));
       position: relative;
-      display: flex;
-      align-items: flex-end;
-      padding: 4px 2px 0;
-      border-radius: 14px;
-      border: 2px solid transparent;
-      transition: transform 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+      width: 100%;
+      padding-top: 22px;
+      padding-left: var(--hand-pad-l);
+      padding-right: var(--hand-pad-r);
+      padding-bottom: calc(8px + max(env(safe-area-inset-bottom, 0px), var(--vv-bottom, 0px)));
+      min-height: calc(var(--card-h) + 30px + max(env(safe-area-inset-bottom, 0px), var(--vv-bottom, 0px)));
+      overflow: hidden;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
     }
-    .rank-group:has(.lay-set) { padding-top: 26px; }
-    .rank-group.is-legal { cursor: pointer; }
-    .rank-group.is-selected {
-      border-color: var(--accent);
-      transform: translateY(-12px);
-      box-shadow: 0 0 0 3px rgba(194, 77, 44, 0.3);
+    .hand.has-lay { padding-top: 28px; }
+    .hand.is-scroll {
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-padding-left: var(--hand-pad-l);
+      scroll-padding-right: var(--hand-pad-r);
+      scrollbar-width: thin;
+      padding-left: 0;
+      padding-right: 0;
     }
-    .rank-group.is-dead { opacity: 0.55; }
-    .rank-group .card { margin-left: -22px; }
-    .rank-group .card:first-child { margin-left: 0; }
+    .hand-track {
+      position: relative;
+      height: var(--card-h);
+    }
+    .hand-track .card {
+      position: absolute;
+      top: 0;
+      left: 0;
+      margin: 0;
+      transform-origin: bottom center;
+      transition: transform 120ms ease;
+      z-index: 1;
+      scroll-snap-align: start;
+    }
+    .hand-track .card.is-legal { cursor: pointer; }
+    .hand-track .card.is-dead { opacity: 0.55; }
+    .hand-track .card.is-selected:not(.is-lift):not(.is-lift-near) {
+      box-shadow: 0 0 0 2px var(--accent), var(--shadow);
+      transform: translateY(-8px);
+    }
+    .hand-track .card.is-lift {
+      transform: translateY(calc(var(--hand-lift) * -1)) scale(1.25);
+      z-index: 80 !important;
+    }
+    .hand-track .card.is-lift-near {
+      transform: scale(1.1);
+      z-index: 70 !important;
+    }
+    .hand-track .card.is-unaskable { opacity: 0.55; cursor: default; }
     .lay-set {
       position: absolute;
-      left: 50%;
-      top: 0;
-      bottom: auto;
+      top: -22px;
       transform: translateX(-50%);
       white-space: nowrap;
       background: var(--accent);
@@ -390,7 +419,8 @@
       font-weight: 650;
       box-shadow: var(--shadow);
       cursor: pointer;
-      z-index: 2;
+      z-index: 90;
+      touch-action: auto;
     }
     .lay-set:active { background: var(--accent-deep); }
     .card {
@@ -411,6 +441,7 @@
       position: absolute;
       top: 5px;
       left: 6px;
+      z-index: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -466,8 +497,11 @@
     }
     .wild-tag {
       position: absolute;
+      left: auto;
+      top: auto;
       right: 4px;
       bottom: 5px;
+      z-index: 1;
       background: var(--gold);
       color: var(--ink);
       font-size: 7px;
@@ -475,6 +509,7 @@
       letter-spacing: 0.06em;
       padding: 2px 4px;
       border-radius: 4px;
+      pointer-events: none;
     }
     .card.is-fly { animation: fly-in 0.4s ease; }
     @keyframes fly-in {
@@ -483,7 +518,13 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .card.is-fly { animation: none; }
-      .rank-group { transition: none; }
+      .hand-track .card { transition: none; }
+      .hand-track .card.is-lift {
+        transform: translateY(calc(var(--hand-lift) * -1));
+      }
+      .hand-track .card.is-lift-near {
+        transform: translateY(-8px);
+      }
     }
     .win-overlay {
       position: fixed;
@@ -926,7 +967,9 @@
     function legalRanks(s, playerId) {
       const hand = s.players[playerId].hand;
       return RANKS.filter(function (r) {
-        return !s.laidRanks[r] && hand.some(function (c) { return isNatural(c, r); });
+        if (s.laidRanks[r]) return false;
+        if (s.wildRank && r === s.wildRank) return false;
+        return hand.some(function (c) { return isNatural(c, r); });
       });
     }
     function canAsk(s, playerId) {
@@ -1101,7 +1144,7 @@
       return rectOf(document.querySelector('[data-fan="' + playerId + '"]') || document.querySelector('[data-seat="' + playerId + '"]'));
     }
     function pondRect() {
-      return rectOf(document.querySelector(".pool .stack") || document.querySelector(".pool"));
+      return rectOf(document.querySelector(".pool"));
     }
     function handRect() {
       return rectOf(document.getElementById("hand"));
@@ -1307,42 +1350,47 @@
     function renderPond() {
       const el = document.getElementById("pond");
       const n = state.pond.length;
-      const stack = n > 0
-        ? '<div class="stack">' + cardFaceHTML(null, { back: true }) + cardFaceHTML(null, { back: true }) + cardFaceHTML(null, { back: true }) + "</div>"
-        : "";
-      el.innerHTML = '<div class="pool' + (n ? "" : " is-empty") + '">' + stack + '<div class="pond-count" id="pond-count">' + n + "</div></div>";
+      el.innerHTML = '<div class="pool' + (n ? "" : " is-empty") + '"><div class="pond-count" id="pond-count">' + n + "</div></div>";
     }
+
+    const HAND_MIN_STEP = 26;
+    const HAND_MAX_GAP = 8;
+    const HAND_SCROLL_AT = 14;
+    let handLayout = { n: 0, step: 0, offset: 0, cardW: 70, trayW: 0, padL: 0, padR: 0, scroll: false };
 
     function renderHand() {
       const el = document.getElementById("hand");
+      let track = document.getElementById("hand-track");
+      if (!track) {
+        el.innerHTML = '<div class="hand-track" id="hand-track"></div>';
+        track = document.getElementById("hand-track");
+      }
       const hand = state.players.you.hand;
       const legal = new Set(legalRanks(state, "you"));
       const manual = collectSets(state, "you").manual;
       const layable = {};
       manual.forEach(function (s) { layable[s.rank] = true; });
-      const groups = [];
-      hand.forEach(function (card) {
+      const firstOfRank = {};
+      const cardsHtml = hand.map(function (card, i) {
         const key = card.joker ? "JOKER" : card.rank;
-        const last = groups[groups.length - 1];
-        if (last && last.key === key) last.cards.push(card);
-        else groups.push({ key: key, cards: [card] });
-      });
-      el.innerHTML = groups.map(function (g) {
-        const isJoker = g.key === "JOKER";
-        const isLegal = !isJoker && legal.has(g.key);
-        const isDead = !isJoker && !!state.laidRanks[g.key];
-        const selected = state.selectedRank === g.key;
-        const cls = "rank-group" +
-          (isLegal ? " is-legal" : "") +
-          (selected ? " is-selected" : "") +
-          (isDead ? " is-dead" : "");
-        const lay = layable[g.key]
-          ? '<button type="button" class="lay-set" data-action="lay" data-rank="' + g.key + '">Lay set</button>'
-          : "";
-        const cards = g.cards.map(function (c) { return cardFaceHTML(c); }).join("");
-        const rankAttr = isJoker ? "" : ' data-rank="' + g.key + '"';
-        return '<div class="' + cls + '"' + rankAttr + ">" + lay + cards + "</div>";
+        if (firstOfRank[key] == null) firstOfRank[key] = i;
+        const isJoker = !!card.joker;
+        const isWild = !isJoker && state.wildRank && card.rank === state.wildRank;
+        const isLegal = !isJoker && !isWild && legal.has(card.rank);
+        const isDead = !isJoker && !!state.laidRanks[card.rank];
+        const isUnaskable = isJoker || isWild;
+        const selected = isLegal && state.selectedRank === card.rank;
+        let html = cardFaceHTML(card);
+        const extra = (isLegal ? " is-legal" : "") + (selected ? " is-selected" : "") + (isDead ? " is-dead" : "") + (isUnaskable ? " is-unaskable" : "");
+        html = html.replace(' class="card', ' class="card' + extra);
+        return html;
       }).join("");
+      const lays = Object.keys(layable).map(function (rank) {
+        return '<button type="button" class="lay-set" data-action="lay" data-rank="' + rank + '" data-lay-index="' + firstOfRank[rank] + '">Lay set</button>';
+      }).join("");
+      track.innerHTML = cardsHtml + lays;
+      el.classList.toggle("has-lay", Object.keys(layable).length > 0);
+      layoutHand();
     }
 
     function renderWin() {
@@ -1395,31 +1443,59 @@
       root.style.setProperty("--vv-top", top + "px");
       root.style.setProperty("--vv-bottom", bottom + "px");
     }
-    function fitHand() {
+    function layoutHand() {
       const el = document.getElementById("hand");
+      const track = document.getElementById("hand-track");
       if (!el) return;
       el.style.transform = "";
-      const pad = 4;
-      const avail = el.clientWidth - pad;
-      if (avail <= 0) return;
-      const kids = el.querySelectorAll(".rank-group, .card");
-      if (!kids.length) return;
-      let minL = Infinity, maxR = -Infinity;
-      kids.forEach(function (c) {
-        const r = c.getBoundingClientRect();
-        if (r.width <= 0) return;
-        if (r.left < minL) minL = r.left;
-        if (r.right > maxR) maxR = r.right;
-      });
-      const w = maxR - minL;
-      if (w > avail) {
-        el.style.transformOrigin = "bottom center";
-        el.style.transform = "scale(" + (avail / w) + ")";
+      const cards = track ? track.querySelectorAll(".card") : [];
+      const n = cards.length;
+      const cs = getComputedStyle(el);
+      const padL = parseFloat(cs.getPropertyValue("--hand-pad-l")) || 8;
+      const padR = parseFloat(cs.getPropertyValue("--hand-pad-r")) || 8;
+      const trayW = el.getBoundingClientRect().width - padL - padR;
+      const cardW = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card-w")) || 70;
+      if (trayW <= 0) {
+        handLayout = { n: n, step: 0, offset: 0, cardW: cardW, trayW: trayW, padL: padL, padR: padR, scroll: false };
+        return;
       }
+      let step = 0;
+      let scroll = false;
+      if (n > 1) {
+        const fitStep = (trayW - cardW) / (n - 1);
+        if (n >= HAND_SCROLL_AT || fitStep < HAND_MIN_STEP) {
+          scroll = true;
+          step = HAND_MIN_STEP;
+        } else {
+          step = Math.min(cardW + HAND_MAX_GAP, fitStep);
+        }
+      }
+      const total = n === 0 ? 0 : cardW + step * Math.max(0, n - 1);
+      el.classList.toggle("is-scroll", scroll);
+      let offset, trackW;
+      if (scroll) {
+        offset = total < trayW ? padL + (trayW - total) / 2 : padL;
+        trackW = offset + total + padR;
+      } else {
+        offset = (trayW - total) / 2;
+        trackW = Math.max(total, trayW);
+      }
+      if (track) track.style.width = trackW + "px";
+      cards.forEach(function (card, i) {
+        card.style.left = (offset + i * step) + "px";
+        card.style.zIndex = String(i + 1);
+        card.dataset.index = String(i);
+      });
+      el.querySelectorAll(".lay-set").forEach(function (btn) {
+        const i = parseInt(btn.getAttribute("data-lay-index") || "0", 10);
+        btn.style.left = (offset + i * step + cardW / 2) + "px";
+      });
+      handLayout = { n: n, step: step, offset: offset, cardW: cardW, trayW: trayW, padL: padL, padR: padR, scroll: scroll, total: total };
     }
+    function fitHand() { layoutHand(); }
     function relayout() {
       applyViewport();
-      if (state) fitHand();
+      if (state) layoutHand();
     }
     function scheduleLayout() {
       clearTimeout(scheduleLayout._soon);
@@ -1439,7 +1515,6 @@
       renderSlots(document.querySelector('.you-tray [data-sets="you"]'), state.players.you.sets, "you");
       renderHand();
       renderWin();
-      fitHand();
     }
 
     function finishHeadline(s) {
@@ -1476,6 +1551,49 @@
       render();
     }
 
+    // No askable rank (only wilds/jokers, dead ranks, or an empty hand):
+    // skip the ask, draw one from the pond if any, then end the turn. No lucky
+    // extra turn, because no rank was asked. If the pond is empty, just pass.
+    async function passWithPondDraw(g, id) {
+      if (gen !== g || state.phase === "over") return;
+      state.turn = id;
+      state.busy = true;
+      if (state.pond.length) {
+        const msg = id === "you" ? "Nothing to ask — you draw." : NAMES[id] + " has nothing to ask and draws.";
+        showToast(msg);
+        const srcPond = pondRect();
+        const drawn = state.pond.pop();
+        render();
+        const dest = destRectFor(id);
+        await flyCardGroup(g, [drawn], [srcPond], dest, { faceUp: id === "you" });
+        if (gen !== g) return;
+        state.players[id].hand.push(drawn);
+        sortHand(state.players[id].hand);
+        render();
+        const okSettle = await sleep(delays().settle);
+        if (!okSettle || gen !== g) return;
+        const laid = takePlayLays(state, id);
+        await flyLaidSets(g, id, laid);
+        if (gen !== g) return;
+        if (maybeEnd(state)) return;
+        state.skippedStreak = 0;
+        await endTurn(g, id);
+        return;
+      }
+      state.skippedStreak += 1;
+      const msg = id === "you" ? "Nothing to ask. Pond's empty." : NAMES[id] + " has nothing to ask.";
+      showToast(msg);
+      render();
+      const ok = await sleep(delays().think);
+      if (!ok || gen !== g) return;
+      if (state.skippedStreak >= 4 || allHandsEmpty(state)) {
+        endByStall(state);
+        return;
+      }
+      const next = SEATS[(SEATS.indexOf(id) + 1) % 4];
+      await beginTurn(g, next);
+    }
+
     async function beginTurn(g, id) {
       if (gen !== g || state.phase === "over") return;
       hideBubbles();
@@ -1490,18 +1608,7 @@
         }
       }
       if (!canAsk(state, id)) {
-        state.skippedStreak += 1;
-        const msg = id === "you" ? "You are skipped." : NAMES[id] + " is skipped.";
-        showToast(msg);
-        render();
-        const ok = await sleep(delays().think);
-        if (!ok || gen !== g) return;
-        if (state.skippedStreak >= 4 || allHandsEmpty(state)) {
-          endByStall(state);
-          return;
-        }
-        const next = SEATS[(SEATS.indexOf(id) + 1) % 4];
-        await beginTurn(g, next);
+        await passWithPondDraw(g, id);
         return;
       }
       state.skippedStreak = 0;
@@ -1555,6 +1662,7 @@
 
     async function performAsk(g, askerId, targetId, rank) {
       if (gen !== g || state.phase === "over") return;
+      if (!rank || !legalRanks(state, askerId).includes(rank)) return;
       const askAll = targetId === "all";
       const targets = askAll
         ? SEATS.filter(function (id) { return id !== askerId; })
@@ -1708,26 +1816,37 @@
       await performAsk(g, aiId, target, rank);
     }
 
-    function dealFresh() {
+    function dealFresh(opts) {
+      opts = opts || {};
       let s = null;
       for (let attempt = 0; attempt < 30; attempt++) {
         s = blankState();
         const deck = shuffle(freshDeck());
+        let forcedJoker = null;
+        if (opts.jokerFirst) {
+          const ji = deck.findIndex(function (c) { return c.joker; });
+          if (ji >= 0) forcedJoker = deck.splice(ji, 1)[0];
+        }
         for (let i = 0; i < 5; i++) {
           ["you", "dot", "pip", "finn"].forEach(function (id) {
             s.players[id].hand.push(deck.pop());
           });
         }
-        const leftover = [];
+        if (forcedJoker) deck.push(forcedJoker);
+        let reshuffles = 0;
         let wild = deck.pop();
         while (wild && wild.joker) {
-          leftover.push(wild);
+          deck.push(wild);
+          shuffle(deck);
+          reshuffles += 1;
           wild = deck.pop();
+          if (reshuffles > 40) break;
         }
-        if (!wild) continue;
+        if (!wild || wild.joker) continue;
         s.wildCard = wild;
         s.wildRank = wild.rank;
-        s.pond = leftover.concat(deck);
+        s.wildFlipReshuffles = reshuffles;
+        s.pond = deck;
         break;
       }
       sortHands(s);
@@ -1749,6 +1868,22 @@
       state = dealFresh();
       render();
       beginTurn(g, "you");
+    }
+
+    function dealWithJokerFirst(seed) {
+      gen += 1;
+      const g = gen;
+      hideBubbles();
+      clearFlights();
+      rng = typeof seed === "number" ? mulberry32(seed) : Math.random;
+      state = dealFresh({ jokerFirst: true });
+      render();
+      beginTurn(g, "you");
+      return {
+        reshuffles: state.wildFlipReshuffles || 0,
+        wildRank: state.wildRank,
+        wildIsJoker: !!(state.wildCard && state.wildCard.joker)
+      };
     }
 
     function fillSet(rank, extras) {
@@ -2084,16 +2219,143 @@
       render();
     }
 
-    document.getElementById("hand").addEventListener("click", function (e) {
+    // Dock scrub vs scroll (scroll mode when n >= 14 or step would drop below
+    // HAND_MIN_STEP): pointerdown immediately lifts the card under the finger
+    // so a small move still scrubs. If the pointer then moves mostly
+    // horizontally past 16px before 160ms, with |dx| > |dy| * 1.15, the
+    // gesture becomes a scroll: lift is cleared and the tray is scrolled by
+    // dx (touch-action is none, so scrolling is done in JS). A vertical-ish
+    // drag or a longer press stays in scrub. Pointerup over the hand selects
+    // that rank unless the gesture was a scroll, the press was on Lay set,
+    // the release was outside the tray, or input is locked (busy). Hover on
+    // a mouse pointer lifts the same way; click/pointerup still selects.
+    // Scrub release over a wild or joker does not select.
+
+    function cardIndexFromX(clientX) {
+      const el = document.getElementById("hand");
+      const L = handLayout;
+      if (!el || !L.n) return -1;
+      const rect = el.getBoundingClientRect();
+      const origin = L.scroll ? 0 : L.padL;
+      const x = clientX - rect.left - origin + el.scrollLeft;
+      if (L.n === 1) return 0;
+      const step = L.step || L.cardW;
+      return Math.max(0, Math.min(L.n - 1, Math.floor((x - L.offset) / step)));
+    }
+
+    function clearHandLift() {
+      const track = document.getElementById("hand-track");
+      if (!track) return;
+      track.querySelectorAll(".card.is-lift, .card.is-lift-near").forEach(function (c) {
+        c.classList.remove("is-lift", "is-lift-near");
+      });
+    }
+
+    function applyHandLift(index) {
+      const track = document.getElementById("hand-track");
+      if (!track) return;
+      const cards = track.querySelectorAll(".card");
+      cards.forEach(function (c, i) {
+        c.classList.toggle("is-lift", i === index);
+        c.classList.toggle("is-lift-near", index >= 0 && i !== index && Math.abs(i - index) === 1);
+      });
+    }
+
+    function pointerInHand(clientX, clientY) {
+      const el = document.getElementById("hand");
+      const r = el.getBoundingClientRect();
+      return clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom;
+    }
+
+    const dock = {
+      active: false,
+      mode: "pending",
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      startT: 0,
+      startScroll: 0,
+      suppressClick: false
+    };
+
+    const handEl = document.getElementById("hand");
+    handEl.addEventListener("pointerdown", function (e) {
+      if (e.target.closest("[data-action=lay]")) return;
+      if (!handLayout.n) return;
+      dock.active = true;
+      dock.mode = "pending";
+      dock.pointerId = e.pointerId;
+      dock.startX = e.clientX;
+      dock.startY = e.clientY;
+      dock.startT = performance.now();
+      dock.startScroll = handEl.scrollLeft;
+      try { handEl.setPointerCapture(e.pointerId); } catch (err) {}
+      applyHandLift(cardIndexFromX(e.clientX));
+    });
+    handEl.addEventListener("pointermove", function (e) {
+      if (!dock.active || e.pointerId !== dock.pointerId) {
+        if (!dock.active && e.pointerType === "mouse" && e.buttons === 0 && pointerInHand(e.clientX, e.clientY)) {
+          applyHandLift(cardIndexFromX(e.clientX));
+        }
+        return;
+      }
+      const dx = e.clientX - dock.startX;
+      const dy = e.clientY - dock.startY;
+      const dt = performance.now() - dock.startT;
+      if (dock.mode === "pending" && handLayout.scroll) {
+        if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.15 && dt < 160) {
+          dock.mode = "scroll";
+          clearHandLift();
+        } else if (Math.abs(dy) > 10 || dt >= 160) {
+          dock.mode = "scrub";
+        }
+      } else if (dock.mode === "pending") {
+        dock.mode = "scrub";
+      }
+      if (dock.mode === "scroll") {
+        handEl.scrollLeft = dock.startScroll - dx;
+        return;
+      }
+      applyHandLift(cardIndexFromX(e.clientX));
+    });
+    function endDockPointer(e) {
+      if (!dock.active || e.pointerId !== dock.pointerId) {
+        if (!dock.active && e.type === "pointerleave") clearHandLift();
+        return;
+      }
+      const mode = dock.mode;
+      const inside = pointerInHand(e.clientX, e.clientY);
+      const idx = cardIndexFromX(e.clientX);
+      try { handEl.releasePointerCapture(dock.pointerId); } catch (err) {}
+      dock.active = false;
+      dock.pointerId = null;
+      clearHandLift();
+      if (e.type === "pointercancel" || mode === "scroll" || !inside) return;
+      const card = document.querySelectorAll("#hand-track .card")[idx];
+      if (!card) return;
+      const rank = card.getAttribute("data-rank");
+      if (!rank) return;
+      dock.suppressClick = true;
+      onRankTap(rank);
+    }
+    handEl.addEventListener("pointerup", endDockPointer);
+    handEl.addEventListener("pointercancel", endDockPointer);
+    handEl.addEventListener("pointerleave", function (e) {
+      if (!dock.active && e.pointerType === "mouse") clearHandLift();
+    });
+    handEl.addEventListener("click", function (e) {
+      if (dock.suppressClick) {
+        dock.suppressClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const lay = e.target.closest("[data-action=lay]");
       if (lay) {
         e.preventDefault();
         e.stopPropagation();
         onLay(lay.getAttribute("data-rank"));
-        return;
       }
-      const group = e.target.closest(".rank-group[data-rank]");
-      if (group) onRankTap(group.getAttribute("data-rank"));
     });
     document.querySelector(".board").addEventListener("click", function (e) {
       const seat = e.target.closest("[data-seat]");
@@ -2159,6 +2421,61 @@
       window.visualViewport.addEventListener("scroll", scheduleLayout);
     }
 
+    function countCards() {
+      const all = [];
+      SEATS.forEach(function (id) {
+        const p = state.players[id];
+        all.push.apply(all, p.hand);
+        p.sets.forEach(function (set) { all.push.apply(all, set.cards); });
+      });
+      all.push.apply(all, state.pond);
+      const jokers = all.filter(function (c) { return c.joker; }).length;
+      const wilds = all.filter(function (c) { return !c.joker && c.rank === state.wildRank; }).length;
+      return {
+        inPlay: all.length,
+        jokers: jokers,
+        wilds: wilds,
+        wildRank: state.wildRank,
+        marker: state.wildCard ? { rank: state.wildCard.rank, suit: state.wildCard.suit, joker: !!state.wildCard.joker } : null,
+        totalWithMarker: all.length + (state.wildCard ? 1 : 0),
+        reshuffles: state.wildFlipReshuffles || 0
+      };
+    }
+
+    function forceHandSize(n) {
+      n = Math.max(0, Math.min(24, n | 0));
+      if (!state) return 0;
+      const you = state.players.you;
+      while (you.hand.length > n) state.pond.push(you.hand.pop());
+      while (you.hand.length < n && state.pond.length) you.hand.push(state.pond.pop());
+      if (you.hand.length < n) {
+        const used = {};
+        function mark(c) { if (c && !c.joker) used[c.rank + c.suit] = true; }
+        SEATS.forEach(function (id) {
+          state.players[id].hand.forEach(mark);
+          state.players[id].sets.forEach(function (set) { set.cards.forEach(mark); });
+        });
+        state.pond.forEach(mark);
+        mark(state.wildCard);
+        RANKS.some(function (r) {
+          return SUITS.some(function (su) {
+            if (used[r + su]) return false;
+            you.hand.push(makeCard(r, su, false));
+            used[r + su] = true;
+            return you.hand.length >= n;
+          });
+        });
+      }
+      sortHand(you.hand);
+      state.selectedRank = null;
+      if (state.phase === "pick-target") {
+        state.phase = "ask";
+        state.turnText = "Your turn";
+      }
+      render();
+      return you.hand.length;
+    }
+
     window.__megaFish = {
       getState: function () { return state; },
       delays: delays,
@@ -2177,9 +2494,19 @@
       askBubbleText: askBubbleText,
       relayout: relayout,
       scheduleLayout: scheduleLayout,
+      layoutHand: layoutHand,
+      handLayout: function () { return handLayout; },
+      cardIndexFromX: cardIndexFromX,
+      forceHandSize: forceHandSize,
+      countCards: countCards,
+      dealWithJokerFirst: dealWithJokerFirst,
     };
 
     newGame();
+    try {
+      const qn = parseInt(new URLSearchParams(location.search).get("hand") || "", 10);
+      if (qn > 0) forceHandSize(qn);
+    } catch (err) {}
   })();
   </script>
 </body>
