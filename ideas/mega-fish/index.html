@@ -1552,22 +1552,34 @@
     }
 
     // No askable rank (only wilds/jokers, dead ranks, or an empty hand):
-    // skip the ask, draw one from the pond if any, then end the turn. No lucky
-    // extra turn, because no rank was asked. If the pond is empty, just pass.
+    // skip the ask, auto-draw two cards from the pond (or one if only one
+    // remains), then end the turn. No lucky extra turn, because no rank was
+    // asked. If the pond is empty, just pass.
+    function noAskDrawMessage(id, n) {
+      if (n <= 0) {
+        return id === "you" ? "Nothing to ask. Pond's empty." : NAMES[id] + " has nothing to ask.";
+      }
+      const bit = "drawing " + n;
+      return id === "you" ? "Nothing to ask, " + bit : NAMES[id] + " has nothing to ask, " + bit;
+    }
     async function passWithPondDraw(g, id) {
       if (gen !== g || state.phase === "over") return;
       state.turn = id;
       state.busy = true;
-      if (state.pond.length) {
-        const msg = id === "you" ? "Nothing to ask — you draw." : NAMES[id] + " has nothing to ask and draws.";
+      const n = Math.min(2, state.pond.length);
+      if (n > 0) {
+        const msg = noAskDrawMessage(id, n);
         showToast(msg);
+        showBubble(id, msg);
         const srcPond = pondRect();
-        const drawn = state.pond.pop();
+        const drawn = [];
+        for (let i = 0; i < n; i++) drawn.push(state.pond.pop());
         render();
         const dest = destRectFor(id);
-        await flyCardGroup(g, [drawn], [srcPond], dest, { faceUp: id === "you" });
+        const srcRects = drawn.map(function (_c, i) { return offsetRect(srcPond, i); });
+        await flyCardGroup(g, drawn, srcRects, dest, { faceUp: id === "you" });
         if (gen !== g) return;
-        state.players[id].hand.push(drawn);
+        state.players[id].hand.push.apply(state.players[id].hand, drawn);
         sortHand(state.players[id].hand);
         render();
         const okSettle = await sleep(delays().settle);
@@ -1581,8 +1593,9 @@
         return;
       }
       state.skippedStreak += 1;
-      const msg = id === "you" ? "Nothing to ask. Pond's empty." : NAMES[id] + " has nothing to ask.";
+      const msg = noAskDrawMessage(id, 0);
       showToast(msg);
+      showBubble(id, msg);
       render();
       const ok = await sleep(delays().think);
       if (!ok || gen !== g) return;
@@ -2095,6 +2108,26 @@
         s.phase = "ask";
         s.turnText = "Your turn";
         s.luckyFishReady = true;
+        sortHands(s);
+        state = s;
+        render();
+        beginTurn(g, "you");
+        return g;
+      }
+      if (name === "stuck-draw-2" || name === "stuck-draw-1" || name === "stuck-empty") {
+        const pondN = name === "stuck-draw-1" ? 1 : name === "stuck-empty" ? 0 : 5;
+        s.wildCard = makeCard("Q", "hearts", false);
+        s.wildRank = "Q";
+        s.players.you.hand = [makeCard("Q", "diamonds"), makeCard(null, null, true)];
+        s.players.dot.hand = [makeCard("2", "clubs"), makeCard("4", "hearts")];
+        s.players.pip.hand = [makeCard("2", "diamonds"), makeCard("5", "spades")];
+        s.players.finn.hand = [makeCard("2", "hearts"), makeCard("5", "clubs")];
+        const fill = ["3", "4", "6", "7", "8", "9", "10", "J", "K", "A"];
+        s.pond = [];
+        for (let i = 0; i < pondN; i++) s.pond.push(makeCard(fill[i % fill.length], "spades"));
+        s.turn = "you";
+        s.phase = "ask";
+        s.turnText = "Your turn";
         sortHands(s);
         state = s;
         render();
