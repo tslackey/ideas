@@ -34,27 +34,77 @@
     @media (orientation: landscape) and (max-height: 520px) {
       :root { --card-w: 52px; --card-h: 74px; }
       .idea-bar {
-        padding-top: calc(6px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
-        padding-bottom: 2px;
+        padding-top: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        padding-bottom: 4px;
+        min-height: 0;
+        height: calc(36px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        box-sizing: border-box;
+      }
+      .table {
+        padding-top: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
       }
       .hud {
-        margin-top: calc(30px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
-        padding: 2px 12px 2px;
+        margin-top: 0;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        padding: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px))) 64px 4px 96px;
+        box-sizing: border-box;
+        pointer-events: none;
+        z-index: 5;
       }
-      .turn-pill { padding: 6px 12px; font-size: 12px; }
-      .wild-badge .mini-face { width: 28px; height: 40px; }
+      .hud .turn-pill, .hud .wild-badge { pointer-events: auto; }
+      .idea-bar .bar-end > span { display: none; }
+      .turn-pill { padding: 5px 10px; font-size: 12px; }
+      .wild-badge .mini-card, .wild-badge .mini-face { width: 28px; height: 36px; }
       .wild-badge .mini-rank { font-size: 13px; }
-      .board { gap: 2px 6px; padding: 0 4px; }
-      .pool { width: 78px; height: 78px; }
-      .pond-count { font-size: 1.65rem; }
-      .stack, .stack .card.is-back { width: 30px; height: 42px; }
-      .fan { height: 32px; }
-      .fan .card.is-back { width: 22px; height: 32px; }
-      .slot { width: 18px; height: 22px; }
-      .you-tray { padding: 0 8px 0; }
-      .toast-row { min-height: 22px; padding-bottom: 2px; }
-      .hand { min-height: calc(var(--card-h) + 36px); }
-      .seat { padding: 2px 6px; min-width: 72px; gap: 2px; }
+      .board {
+        grid-template-columns: calc(88px + env(safe-area-inset-left, 0px)) 1fr calc(88px + env(safe-area-inset-right, 0px));
+        grid-template-rows: auto 1fr;
+        grid-template-areas:
+          "dot pip finn"
+          "dot pond finn";
+        align-content: stretch;
+        align-items: start;
+        justify-items: center;
+        gap: 4px 0;
+        padding: 2px 0 48px;
+      }
+      .seat-dot { justify-self: start; align-self: start; padding-left: max(6px, env(safe-area-inset-left, 0px)); }
+      .seat-finn { justify-self: end; align-self: start; padding-right: max(6px, env(safe-area-inset-right, 0px)); }
+      .seat-pip { justify-self: center; align-self: start; flex-direction: row; gap: 6px; }
+      .pond { align-self: center; justify-self: center; }
+      .pool { width: 120px; height: 100px; }
+      .pond-count { font-size: 1.8rem; }
+      .fan { height: auto; }
+      .fan .card.is-back { width: 22px; height: 32px; margin-left: -11px; }
+      .seat-dot .fan, .seat-finn .fan { width: 22px; height: auto; }
+      .seat-dot .fan .card.is-back, .seat-finn .fan .card.is-back { margin-left: 0; margin-top: -11px; }
+      .set-chip { width: 32px; height: 16px; font-size: 10px; }
+      .count { width: auto; height: 14px; min-width: 14px; font-size: 9px; padding: 0 3px; }
+      .seat-pip .seat-main { flex-direction: row; align-items: center; gap: 6px; }
+      .you-tray { height: 32px; padding: 0 8px; }
+      .toast-row { min-height: 0; padding-bottom: 0; }
+      .hand { min-height: calc(var(--card-h) + 28px); padding-top: 14px; }
+      .seat { padding: 2px 4px; min-width: 0; gap: 2px; }
+      .seat-pip .bubble {
+        top: 50%;
+        left: calc(100% + 6px);
+        bottom: auto;
+        transform: translateY(-50%);
+      }
+      .seat-pip .bubble::after {
+        left: auto;
+        right: 100%;
+        bottom: auto;
+        top: 50%;
+        transform: translateY(-50%);
+        border-bottom-color: transparent;
+        border-right-color: var(--paper);
+        border-width: 6px;
+      }
     }
     * { box-sizing: border-box; }
     html, body {
@@ -132,6 +182,16 @@
       max-width: 62%;
       line-height: 1.2;
     }
+    .turn-pill::before {
+      content: "";
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 7px;
+      vertical-align: middle;
+    }
     .turn-pill.is-pulse { animation: pill-pulse 0.7s ease 2; }
     @keyframes pill-pulse {
       0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(232, 184, 74, 0.55); }
@@ -151,9 +211,9 @@
       gap: 2px;
       flex-shrink: 0;
     }
-    .wild-badge .mini-face {
+    .wild-badge .mini-face, .wild-badge .mini-card {
       width: 36px;
-      height: 50px;
+      height: 48px;
       border-radius: 8px;
       background: var(--paper);
       color: var(--ink);
@@ -187,20 +247,20 @@
       min-height: 0;
       display: grid;
       grid-template-columns: minmax(84px, 1fr) auto minmax(84px, 1fr);
-      grid-template-rows: auto auto;
+      grid-template-rows: auto 1fr;
       grid-template-areas:
         "pip pip pip"
         "dot pond finn";
-      align-items: center;
+      align-items: start;
       justify-items: center;
-      align-content: center;
-      gap: 10px 8px;
-      padding: 0 8px 4px;
+      align-content: start;
+      gap: 8px 8px;
+      padding: 0 8px 56px;
     }
-    .seat-pip { grid-area: pip; }
-    .seat-dot { grid-area: dot; }
-    .pond { grid-area: pond; }
-    .seat-finn { grid-area: finn; }
+    .seat-pip { grid-area: pip; justify-self: center; align-self: start; }
+    .seat-dot { grid-area: dot; justify-self: start; align-self: center; }
+    .pond { grid-area: pond; justify-self: center; align-self: center; }
+    .seat-finn { grid-area: finn; justify-self: end; align-self: center; }
     .seat {
       display: flex;
       flex-direction: column;
@@ -209,14 +269,14 @@
       padding: 6px 8px;
       border-radius: 16px;
       border: 2px solid transparent;
-      min-width: 84px;
+      min-width: 0;
       user-select: none;
     }
-    .seat.is-target {
+    .seat.is-target, .seat.is-turn {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(194, 77, 44, 0.35);
-      cursor: pointer;
     }
+    .seat.is-target { cursor: pointer; }
     .seat-name {
       display: flex;
       align-items: center;
@@ -225,24 +285,32 @@
       font-weight: 650;
       letter-spacing: 0.02em;
     }
+    .seat-main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
     .count {
-      background: var(--felt-deep);
+      background: var(--ink);
       color: var(--paper);
       border-radius: 999px;
-      min-width: 18px;
-      height: 18px;
-      padding: 0 5px;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      box-sizing: border-box;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 650;
+      font-family: var(--ui);
     }
     .fan {
       display: flex;
       align-items: flex-end;
-      height: 44px;
-      min-width: 40px;
+      height: 40px;
+      min-width: 28px;
     }
     .fan .card.is-back {
       width: 28px;
@@ -251,32 +319,37 @@
       border-radius: 6px;
     }
     .fan .card.is-back:first-child { margin-left: 0; }
-    .set-slots {
-      display: flex;
-      gap: 4px;
+    .seat-dot .fan, .seat-finn .fan {
+      flex-direction: column;
+      align-items: center;
+      height: auto;
+      width: 28px;
     }
-    .slot {
-      width: 22px;
-      height: 28px;
-      border-radius: 5px;
-      border: 1.5px solid var(--line);
-      background: rgba(255, 250, 243, 0.12);
+    .seat-dot .fan .card.is-back, .seat-finn .fan .card.is-back {
+      margin-left: 0;
+      margin-top: -14px;
     }
-    .slot.is-filled {
-      border-color: transparent;
+    .seat-dot .fan .card.is-back:first-child,
+    .seat-finn .fan .card.is-back:first-child { margin-top: 0; }
+    .set-chip {
       background: var(--paper);
       color: var(--ink);
+      border-radius: 999px;
+      width: 36px;
+      height: 20px;
       display: grid;
       place-items: center;
-      font-family: var(--rank);
-      font-weight: 560;
-      font-size: 12px;
+      font-family: var(--ui);
+      font-size: 11px;
+      font-weight: 650;
       box-shadow: var(--shadow);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
     }
-    .slot.is-filled.is-red { color: var(--accent); }
+    .set-chip.is-arriving { outline: 1.5px dashed var(--line); outline-offset: 1px; }
     .pool {
-      width: 108px;
-      height: 108px;
+      width: 168px;
+      height: 140px;
       border-radius: 50%;
       background: radial-gradient(circle at 40% 35%, #3a5a46, var(--felt-deep));
       box-shadow: inset 0 8px 18px rgba(0, 0, 0, 0.25), var(--shadow);
@@ -304,7 +377,7 @@
       z-index: 1;
       font-family: var(--rank);
       font-weight: 560;
-      font-size: 2.6rem;
+      font-size: 2.4rem;
       line-height: 1;
       color: var(--paper);
       text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
@@ -317,8 +390,10 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 10px;
-      padding: 2px 12px 4px;
+      gap: 8px;
+      height: 36px;
+      padding: 0 12px;
+      box-sizing: content-box;
     }
     .you-tray .you-name {
       font-size: 13px;
@@ -453,15 +528,7 @@
     .card .corner .r { font-size: 15px; }
     .card .corner .s { font-size: 13px; }
     .card .corner.is-10 .r { font-size: 13px; }
-    .card .pip {
-      position: absolute;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      font-size: 28px;
-      font-family: var(--rank);
-      pointer-events: none;
-    }
+    .card .pip { display: none; }
     .card.is-red, .card.is-red .corner { color: var(--accent); }
     .card.is-back {
       background: var(--felt-deep);
@@ -477,25 +544,35 @@
     }
     .card.is-back .fish-mark svg { width: 62%; height: auto; }
     .card.is-joker { background: var(--cream); }
-    .card.is-joker .joker-fish {
+    .card.is-joker .joker-hat-main {
       position: absolute;
-      inset: 10px 6px 22px;
+      inset: 18px 8px 10px;
       display: grid;
       place-items: center;
-      color: var(--accent);
     }
-    .card.is-joker .joker-fish svg { width: 78%; height: auto; }
-    .card.is-joker .joker-word {
+    .card.is-joker .joker-hat-main svg { width: 72%; height: auto; }
+    .card.is-joker .joker-hat-corner {
       position: absolute;
-      bottom: 7px;
-      left: 0;
-      right: 0;
-      text-align: center;
-      font-size: 9px;
-      font-weight: 650;
-      letter-spacing: 0.12em;
-      color: var(--accent);
+      top: 5px;
+      left: 5px;
+      z-index: 1;
+      width: 16px;
+      height: 20px;
+      display: grid;
+      place-items: center;
     }
+    .card.is-joker .joker-hat-corner svg { width: 100%; height: auto; }
+    .joker-inline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.1em;
+      height: 1.25em;
+      vertical-align: -0.2em;
+      margin: 0 0.05em;
+    }
+    .joker-inline svg { width: 100%; height: auto; display: block; }
+    .card.is-wild { border: 2px solid var(--gold); }
     .wild-tag {
       position: absolute;
       left: auto;
@@ -761,8 +838,8 @@
       font-size: 13px;
       font-weight: 650;
       line-height: 1.25;
-      padding: 8px 12px;
-      border-radius: 16px;
+      padding: 6px 8px;
+      border-radius: 14px;
       box-shadow: var(--shadow);
       max-width: 180px;
       pointer-events: none;
@@ -833,6 +910,157 @@
       transform: translateX(-50%);
       border-top-color: var(--paper);
     }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .seat-pip .bubble,
+      .seat-pip .bubble.is-nudge-up,
+      .seat-pip .bubble.is-nudge-down,
+      .seat-pip .bubble.is-shift {
+        top: 50%;
+        left: calc(100% + 6px);
+        bottom: auto;
+        transform: translateY(-50%);
+      }
+      .seat-pip .bubble::after {
+        left: auto;
+        right: 100%;
+        bottom: auto;
+        top: 50%;
+        transform: translateY(-50%);
+        border-bottom-color: transparent;
+        border-top-color: transparent;
+        border-right-color: var(--paper);
+        border-width: 6px;
+      }
+    }
+    .mini-card {
+      --mini-w: 18px;
+      --mini-h: 22px;
+      position: relative;
+      width: var(--mini-w);
+      height: var(--mini-h);
+      border-radius: 4px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--line);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 2px;
+      flex-shrink: 0;
+      overflow: visible;
+      box-sizing: border-box;
+    }
+    .mini-card.is-10 { width: calc(var(--mini-w) + 4px); }
+    .mini-card.is-red { color: var(--accent); }
+    .mini-card.is-wild { border: 2px solid var(--gold); }
+    .mini-card.is-joker {
+      background: var(--cream);
+      color: var(--accent);
+      justify-content: center;
+      padding: 1px;
+    }
+    .mini-card .mini-rank {
+      font-family: var(--rank);
+      font-weight: 560;
+      font-size: calc(var(--mini-h) * 0.55);
+      line-height: 1;
+      display: block;
+    }
+    .mini-card .mini-suit {
+      font-size: calc(var(--mini-h) * 0.28);
+      line-height: 1;
+      margin-top: 0;
+      display: block;
+    }
+    .mini-card.is-joker .joker-hat { width: 82%; height: auto; display: block; }
+    .mini-card.is-hit-count { }
+    .mini-count {
+      position: absolute;
+      top: -6px;
+      right: -6px;
+      background: var(--ink);
+      color: var(--paper);
+      border-radius: 999px;
+      min-width: 14px;
+      height: 14px;
+      padding: 0 3px;
+      font-family: var(--ui);
+      font-size: 9px;
+      font-weight: 650;
+      display: grid;
+      place-items: center;
+      z-index: 1;
+    }
+    .wild-badge .mini-card {
+      width: 36px;
+      height: 48px;
+      border-radius: 8px;
+      padding-top: 6px;
+      border-width: 2px;
+    }
+    .wild-badge .mini-card .mini-rank { font-size: 20px; }
+    .wild-badge .mini-card .mini-suit { font-size: 12px; margin-top: 1px; }
+    .bubble.is-ask,
+    .bubble.is-hit,
+    .bubble.is-miss,
+    .bubble.is-lucky,
+    .bubble.is-lay {
+      max-width: none;
+      font-size: inherit;
+      padding: 6px 8px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      line-height: 1;
+    }
+    .bubble.is-ask {
+      min-width: 48px;
+      min-height: 36px;
+      padding: 4px 10px;
+    }
+    .bubble.is-ask .bubble-text {
+      font-family: var(--rank);
+      font-weight: 560;
+      font-size: 22px;
+      color: var(--ink);
+    }
+    .bubble.is-hit { min-width: 64px; min-height: 40px; padding: 6px 8px 6px 6px; }
+    .bubble.is-hit .hit-bang {
+      font-family: var(--rank);
+      font-weight: 560;
+      font-size: 20px;
+      color: var(--ink);
+      line-height: 1;
+    }
+    .bubble.is-miss, .bubble.is-lucky {
+      min-width: 40px;
+      min-height: 36px;
+      padding: 6px 8px;
+    }
+    .bubble.is-miss .miss-fish { color: var(--accent); width: 22px; height: 16px; display: block; }
+    .bubble.is-miss.is-empty .miss-fish { opacity: 0.4; }
+    .bubble.is-lucky .miss-fish { color: var(--gold); width: 22px; height: 16px; display: block; }
+    .bubble.is-lucky .hit-bang { color: var(--gold); font-family: var(--rank); font-size: 18px; font-weight: 560; }
+    .bubble.is-lay { min-width: 40px; min-height: 40px; flex-direction: column; gap: 0; padding: 6px 6px 2px; }
+    .bubble.is-lay .lay-caret {
+      width: 0;
+      height: 0;
+      border: 5px solid transparent;
+      border-top-color: var(--accent);
+      margin-top: 1px;
+    }
+    .bubble::after { border-width: 6px; }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .bubble.is-ask { min-width: 40px; min-height: 30px; padding: 3px 8px; }
+      .bubble.is-ask .bubble-text { font-size: 18px; }
+      .bubble.is-hit { min-width: 54px; min-height: 34px; }
+      .bubble.is-hit .hit-bang { font-size: 16px; }
+      .bubble.is-miss .miss-fish, .bubble.is-lucky .miss-fish { width: 18px; height: 14px; }
+    }
     .flight-layer {
       position: absolute;
       inset: 0;
@@ -853,7 +1081,88 @@
       box-shadow: 0 10px 20px -8px rgba(36, 28, 20, 0.4);
     }
     .slot.is-arriving { background: rgba(255, 250, 243, 0.12); border: 1.5px solid var(--line); color: transparent; box-shadow: none; }
-  </style>
+  
+    /* v3 compact landscape — must come after base board/seat/pond rules */
+    @media (orientation: landscape) and (max-height: 520px) {
+      :root { --card-w: 52px; --card-h: 74px; }
+      .table {
+        padding-top: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+      }
+      .idea-bar {
+        padding-top: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        padding-bottom: 4px;
+        min-height: 0;
+        height: calc(36px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        box-sizing: border-box;
+      }
+      .hud {
+        margin-top: 0;
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
+        padding: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px))) 64px 4px 96px;
+        box-sizing: border-box;
+        pointer-events: none;
+        z-index: 5;
+      }
+      .hud .turn-pill, .hud .wild-badge { pointer-events: auto; }
+      .idea-bar .bar-end > span { display: none; }
+      .turn-pill { padding: 5px 10px; font-size: 12px; }
+      .wild-badge .mini-card, .wild-badge .mini-face { width: 28px; height: 36px; }
+      .wild-badge .mini-rank { font-size: 13px; }
+      .board {
+        grid-template-columns: calc(88px + env(safe-area-inset-left, 0px)) 1fr calc(88px + env(safe-area-inset-right, 0px));
+        grid-template-rows: auto 1fr;
+        grid-template-areas:
+          "dot pip finn"
+          "dot pond finn";
+        align-content: stretch;
+        align-items: start;
+        justify-items: center;
+        gap: 4px 0;
+        padding: 2px 0 4px;
+      }
+      .seat-dot { justify-self: start; align-self: start; padding-left: max(6px, env(safe-area-inset-left, 0px)); }
+      .seat-finn { justify-self: end; align-self: start; padding-right: max(6px, env(safe-area-inset-right, 0px)); }
+      .seat-pip { justify-self: center; align-self: start; flex-direction: row; gap: 6px; }
+      .pond { align-self: center; justify-self: center; }
+      .pool { width: 120px; height: 100px; }
+      .pond-count { font-size: 1.8rem; }
+      .fan { height: auto; }
+      .fan .card.is-back { width: 22px; height: 32px; margin-left: -11px; }
+      .seat-dot .fan, .seat-finn .fan { width: 22px; height: auto; }
+      .seat-dot .fan .card.is-back, .seat-finn .fan .card.is-back { margin-left: 0; margin-top: -11px; }
+      .set-chip { width: 32px; height: 16px; font-size: 10px; }
+      .count { width: auto; height: 14px; min-width: 14px; font-size: 9px; padding: 0 3px; }
+      .seat-pip .seat-main { flex-direction: row; align-items: center; gap: 6px; }
+      .you-tray { height: 32px; padding: 0 8px; flex-shrink: 0; }
+      .toast-row { min-height: 0; padding-bottom: 0; }
+      .hand { min-height: calc(var(--card-h) + 28px); padding-top: 14px; flex-shrink: 0; }
+      .seat { padding: 2px 4px; min-width: 0; gap: 2px; }
+      .seat-pip .bubble,
+      .seat-pip .bubble.is-nudge-up,
+      .seat-pip .bubble.is-nudge-down,
+      .seat-pip .bubble.is-shift {
+        top: 50%;
+        left: calc(100% + 6px);
+        bottom: auto;
+        transform: translateY(-50%);
+      }
+      .seat-pip .bubble::after {
+        left: auto;
+        right: 100%;
+        bottom: auto;
+        top: 50%;
+        transform: translateY(-50%);
+        border-bottom-color: transparent;
+        border-top-color: transparent;
+        border-right-color: var(--paper);
+        border-width: 6px;
+      }
+    }
+</style>
 </head>
 <body>
   <div class="table" id="table">
@@ -895,8 +1204,8 @@
       </div>
     </div>
     <div class="you-tray">
-      <div class="set-slots" data-sets="you"></div>
       <div class="you-name">You</div>
+      <div class="set-chip" data-sets="you">0/3</div>
       <div class="bubble" data-bubble="you" hidden><span class="bubble-text"></span></div>
     </div>
     <div class="toast-row">
@@ -952,7 +1261,7 @@
     }
     let askMode = loadAskMode();
     const FISH = '<svg viewBox="0 0 48 32" aria-hidden="true"><path fill="currentColor" d="M30 16c0 7-6.5 12-14.5 12C8 28 2 22.5 2 16S8 4 15.5 4C23.5 4 30 9 30 16z"/><path fill="currentColor" d="M29 16l17-10v20L29 16z"/><circle cx="14" cy="13" r="2.3" fill="#fffaf3"/><path d="M10 18c2.4 3 7 3 9.2 0" fill="none" stroke="#fffaf3" stroke-width="1.7" stroke-linecap="round"/></svg>';
-    const FISH_JOKER = '<svg viewBox="0 0 48 32" aria-hidden="true"><path fill="currentColor" d="M30 16c0 7-6.5 12-14.5 12C8 28 2 22.5 2 16S8 4 15.5 4C23.5 4 30 9 30 16z"/><path fill="currentColor" d="M29 16l17-10v20L29 16z"/><circle cx="14" cy="13" r="2.3" fill="#fffaf3"/><path d="M10 18c2.4 3 7 3 9.2 0" fill="none" stroke="#fffaf3" stroke-width="1.7" stroke-linecap="round"/></svg>';
+    const JOKER_HAT = '<svg class="joker-hat" viewBox="0 0 24 28" aria-hidden="true"><polygon fill="#c24d2c" points="12,22 2,12 0,3 8,13"/><polygon fill="#c24d2c" points="12,22 22,12 24,3 16,13"/><polygon fill="#e8b84a" points="8,14 12,22 16,14 12,4"/><ellipse fill="#c24d2c" cx="12" cy="22.5" rx="6.5" ry="2"/><circle fill="#e8b84a" cx="12" cy="2.6" r="2.5"/><circle fill="#e8b84a" cx="0.8" cy="2.8" r="2.3"/><circle fill="#e8b84a" cx="23.2" cy="2.8" r="2.3"/></svg>';
 
     function pluralRank(r) { return RANK_PLURAL[r] || r + "s"; }
     function oneRank(r) { return RANK_ONE[r] || r; }
@@ -1202,7 +1511,8 @@
     function hideBubbles() {
       document.querySelectorAll(".bubble").forEach(function (el) {
         el.hidden = true;
-        el.classList.remove("is-on", "is-nudge-up", "is-nudge-down", "is-shift");
+        el.className = "bubble";
+        el.removeAttribute("aria-label");
         const txt = el.querySelector(".bubble-text");
         if (txt) txt.textContent = "";
       });
@@ -1210,22 +1520,61 @@
     function bubbleEl(seatId) {
       return document.querySelector('[data-bubble="' + seatId + '"]');
     }
-    function showBubble(seatId, text) {
+    function rectsOverlap(a, b, pad) {
+      pad = pad || 0;
+      return a.left < b.right + pad && a.right > b.left - pad && a.top < b.bottom + pad && a.bottom > b.top - pad;
+    }
+    function placeBubble(el, seatId) {
+      el.classList.remove("is-shift", "is-nudge-up", "is-nudge-down");
+      const br = el.getBoundingClientRect();
+      const pond = document.querySelector(".pool");
+      const hand = document.getElementById("hand");
+      const tray = document.querySelector(".you-tray");
+      if (pond && rectsOverlap(br, pond.getBoundingClientRect(), 8)) el.classList.add("is-shift");
+      if (hand && rectsOverlap(br, hand.getBoundingClientRect(), 4)) el.classList.add("is-shift");
+      if ((seatId === "dot" || seatId === "finn") && tray) {
+        const tr = tray.getBoundingClientRect();
+        if (br.bottom > tr.top - 4) el.classList.add("is-shift");
+      }
+    }
+    function showBubble(seatId, kind, data) {
       const el = bubbleEl(seatId);
       if (!el) return null;
-      el.querySelector(".bubble-text").textContent = text;
-      el.hidden = false;
-      el.classList.add("is-on");
-      // Shift Dot/Finn up if the bubble would hit the tray, toast, or hand
-      if (seatId === "dot" || seatId === "finn") {
-        const br = el.getBoundingClientRect();
-        const tray = document.querySelector(".you-tray").getBoundingClientRect();
-        const hand = document.getElementById("hand").getBoundingClientRect();
-        const toast = document.querySelector(".toast-row").getBoundingClientRect();
-        if (br.bottom > tray.top - 4 || br.bottom > toast.top - 4 || br.bottom > hand.top - 4) {
-          el.classList.add("is-shift");
-        }
+      const kinds = { ask: 1, hit: 1, miss: 1, lucky: 1, lay: 1 };
+      const txt = el.querySelector(".bubble-text");
+      if (!kinds[kind]) {
+        el.className = "bubble is-on";
+        txt.textContent = kind || "";
+        el.setAttribute("aria-label", kind || "");
+        el.hidden = false;
+        placeBubble(el, seatId);
+        return el;
       }
+      data = data || {};
+      el.className = "bubble is-on is-" + kind + (data.emptyPond ? " is-empty" : "");
+      let sr = "";
+      if (kind === "ask") {
+        txt.textContent = (data.rank || "") + "?";
+        sr = askBubbleText(data.targetId, data.rank, data.askAll);
+      } else if (kind === "hit") {
+        const sample = (data.cards && data.cards[0]) || { rank: data.rank, suit: "spades" };
+        const count = data.count || (data.cards && data.cards.length) || 1;
+        txt.innerHTML = '<span class="hit-bang">!</span>' + miniCardHTML(sample, { count: count > 1 ? count : 0 });
+        sr = answerBubbleText(count, data.rank, false);
+      } else if (kind === "miss") {
+        txt.innerHTML = '<span class="miss-fish">' + FISH + "</span>";
+        sr = answerBubbleText(0, data.rank, data.emptyPond);
+      } else if (kind === "lucky") {
+        txt.innerHTML = '<span class="miss-fish">' + FISH + '</span><span class="hit-bang">!</span>';
+        sr = "Lucky fish! Extra turn";
+      } else if (kind === "lay") {
+        const sample = (data.cards && data.cards.find(function (c) { return !c.joker && c.rank === data.rank; })) || (data.cards && data.cards[0]) || { rank: data.rank, suit: "spades" };
+        txt.innerHTML = miniCardHTML(sample) + '<span class="lay-caret" aria-hidden="true"></span>';
+        sr = "Laid " + pluralRank(data.rank);
+      }
+      el.setAttribute("aria-label", sr);
+      el.hidden = false;
+      placeBubble(el, seatId);
       return el;
     }
     function nudgeIfNeeded(askerId, answerIds) {
@@ -1259,8 +1608,8 @@
     }
     function slotRect(playerId, index) {
       const root = playerId === "you" ? document.querySelector(".you-tray") : document.querySelector('[data-seat="' + playerId + '"]');
-      const slots = root.querySelectorAll(".slot");
-      return rectOf(slots[index] || slots[0]);
+      const chip = root && root.querySelector(".set-chip");
+      return rectOf(chip || root);
     }
     function offsetRect(base, i) {
       return {
@@ -1304,19 +1653,33 @@
       const tableRect = document.getElementById("table").getBoundingClientRect();
       const clones = [];
       cards.forEach(function (card, i) {
-        const src = srcRects[i] || srcRects[0] || destRect;
+        let src = srcRects[i] || srcRects[0] || destRect;
         const wrap = document.createElement("div");
         wrap.className = "flight-clone";
-        wrap.style.width = src.width + "px";
-        wrap.style.height = src.height + "px";
-        wrap.innerHTML = cardFaceHTML(card, { back: !opts.faceUp, button: false });
+        let dest = destRect;
+        if (opts.faceUp) {
+          wrap.style.width = "24px";
+          wrap.style.height = "28px";
+          wrap.innerHTML = miniCardHTML(card, { size: 24 });
+          src = { left: src.left, top: src.top, width: 24, height: 28, right: src.left + 24, bottom: src.top + 28 };
+          dest = {
+            left: destRect.left + Math.max(0, (destRect.width - 24) / 2) + i * 3,
+            top: destRect.top + Math.max(0, ((destRect.height || 28) - 28) / 2) + i * 2,
+            width: 24,
+            height: 28
+          };
+        } else {
+          wrap.style.width = src.width + "px";
+          wrap.style.height = src.height + "px";
+          wrap.innerHTML = cardFaceHTML(card, { back: true, button: false });
+        }
         layer.appendChild(wrap);
         const x0 = src.left - tableRect.left;
         const y0 = src.top - tableRect.top;
-        const x1 = destRect.left - tableRect.left + (i * 3);
-        const y1 = destRect.top - tableRect.top + (i * 2);
-        const sx = destRect.width / (src.width || destRect.width);
-        const sy = destRect.height / (src.height || destRect.height);
+        const x1 = dest.left - tableRect.left + (opts.faceUp ? 0 : i * 3);
+        const y1 = dest.top - tableRect.top + (opts.faceUp ? 0 : i * 2);
+        const sx = dest.width / (src.width || dest.width);
+        const sy = dest.height / (src.height || dest.height);
         const rot = (opts.rotate || 10) * (i % 2 ? -1 : 1);
         const kf = [
           { transform: "translate(" + x0 + "px, " + y0 + "px) scale(1, 1) rotate(0deg)" },
@@ -1362,6 +1725,7 @@
         render();
         const who = playerId === "you" ? "You" : NAMES[playerId];
         showToast(who + " laid " + pluralRank(set.rank) + ".");
+        showBubble(playerId, "lay", { rank: set.rank, cards: set.cards });
         const settled = await sleep(Math.min(180, delays().settle));
         if (!settled || gen !== g) return;
       }
@@ -1383,6 +1747,25 @@
     }
 
 
+    function miniCardHTML(card, opts) {
+      opts = opts || {};
+      const size = opts.size;
+      const style = size
+        ? ' style="--mini-w:' + (size * (18 / 22) + (card && card.rank === "10" ? 4 : 0)) + "px;--mini-h:" + size + 'px"'
+        : "";
+      const count = opts.count ? '<span class="mini-count">' + opts.count + "</span>" : "";
+      if (!card || card.joker) {
+        return '<div class="mini-card is-joker"' + style + ' aria-label="joker">' + JOKER_HAT + count + "</div>";
+      }
+      const wild = state && state.wildRank && card.rank === state.wildRank;
+      const red = isRed(card.suit) ? " is-red" : "";
+      const ten = card.rank === "10" ? " is-10" : "";
+      return '<div class="mini-card' + red + ten + (wild ? " is-wild" : "") + '"' + style + ">" +
+        '<span class="mini-rank">' + card.rank + "</span>" +
+        '<span class="mini-suit">' + SUIT_MARK[card.suit] + "</span>" +
+        count + "</div>";
+    }
+
     function cardFaceHTML(card, opts) {
       opts = opts || {};
       if (opts.back) {
@@ -1391,43 +1774,25 @@
       const tag = opts.button === false ? "div" : "button type=\"button\"";
       const close = opts.button === false ? "div" : "button";
       if (card.joker) {
-        return "<" + tag + ' class="card is-joker" data-card="' + card.id + '">' +
-          '<span class="joker-fish">' + FISH_JOKER + "</span>" +
-          '<span class="joker-word">JOKER</span></' + close + ">";
+        return "<" + tag + ' class="card is-joker" data-card="' + card.id + '" aria-label="joker">' +
+          '<span class="joker-hat-corner" aria-hidden="true">' + JOKER_HAT + "</span>" +
+          '<span class="joker-hat-main" aria-hidden="true">' + JOKER_HAT + "</span></" + close + ">";
       }
       const wild = state && state.wildRank && card.rank === state.wildRank;
       const red = isRed(card.suit) ? " is-red" : "";
       const ten = card.rank === "10" ? " is-10" : "";
       return "<" + tag + ' class="card' + red + (wild ? " is-wild" : "") + '" data-card="' + card.id + '" data-rank="' + card.rank + '">' +
         '<span class="corner' + ten + '"><span class="r">' + card.rank + '</span><span class="s">' + SUIT_MARK[card.suit] + "</span></span>" +
-        '<span class="pip">' + SUIT_MARK[card.suit] + "</span>" +
         (wild ? '<span class="wild-tag">WILD</span>' : "") +
         "</" + close + ">";
-    }
-
-    function renderSlots(el, sets, playerId) {
-      let html = "";
-      const arriving = state && state.arrivingSet && state.arrivingSet.playerId === playerId
-        ? state.arrivingSet.index
-        : -1;
-      for (let i = 0; i < 3; i++) {
-        const set = sets[i];
-        if (set && i !== arriving) {
-          const sample = set.cards.find(function (c) { return !c.joker && c.rank === set.rank; }) || set.cards[0];
-          const red = sample && isRed(sample.suit) ? " is-red" : "";
-          html += '<div class="slot is-filled' + red + '" data-set-rank="' + set.rank + '">' + set.rank + "</div>";
-        } else {
-          html += '<div class="slot' + (i === arriving ? " is-arriving" : "") + '"></div>';
-        }
-      }
-      el.innerHTML = html;
     }
 
     function renderSeat(id) {
       const el = document.querySelector('[data-seat="' + id + '"]');
       const p = state.players[id];
-      const targeting = state.phase === "pick-target" && state.turn === "you" && state.selectedRank;
-      el.classList.toggle("is-target", !!targeting);
+      const asking = state.askingTargets && state.askingTargets.indexOf(id) >= 0;
+      el.classList.toggle("is-target", !!asking);
+      el.classList.toggle("is-turn", state.turn === id && state.phase !== "over" && !asking);
       const n = p.hand.length;
       const show = Math.min(n, 7);
       let fan = "";
@@ -1438,11 +1803,11 @@
         main.className = "seat-main";
         el.insertBefore(main, el.firstChild);
       }
+      const arriving = state.arrivingSet && state.arrivingSet.playerId === id;
       main.innerHTML =
         '<div class="seat-name">' + NAMES[id] + ' <span class="count" data-count="' + id + '">' + n + "</span></div>" +
         '<div class="fan" data-fan="' + id + '">' + fan + "</div>" +
-        '<div class="set-slots" data-sets="' + id + '"></div>';
-      renderSlots(main.querySelector("[data-sets]"), p.sets, id);
+        '<div class="set-chip' + (arriving ? " is-arriving" : "") + '" data-sets="' + id + '">' + p.sets.length + "/3</div>";
     }
 
     function renderWild() {
@@ -1450,9 +1815,7 @@
       const c = state.wildCard;
       if (!c) { el.innerHTML = ""; return; }
       const red = isRed(c.suit) ? " is-red" : "";
-      el.innerHTML =
-        '<div class="mini-face' + red + '"><span class="mini-rank">' + c.rank + '</span><span class="mini-suit">' + SUIT_MARK[c.suit] + "</span></div>" +
-        '<span class="ribbon">WILD</span>';
+      el.innerHTML = miniCardHTML(c) + '<span class="ribbon">WILD</span>';
     }
 
     function renderPond() {
@@ -1515,9 +1878,11 @@
       document.getElementById("win-title").textContent = title;
       const rows = ["you", "dot", "pip", "finn"].map(function (id) {
         const p = state.players[id];
-        const host = document.createElement("div");
-        renderSlots(host, p.sets);
-        return '<div class="win-row"><span>' + NAMES[id] + "</span><div class=\"chips\">" + host.innerHTML + "</div></div>";
+        const chips = p.sets.map(function (set) {
+          const sample = set.cards.find(function (c) { return !c.joker && c.rank === set.rank; }) || set.cards[0];
+          return miniCardHTML(sample);
+        }).join("");
+        return '<div class="win-row"><span>' + NAMES[id] + '</span><div class="chips">' + chips + "</div></div>";
       }).join("");
       document.getElementById("win-sets").innerHTML = rows;
       overlay.classList.add("is-on");
@@ -1620,7 +1985,11 @@
       renderSeat("dot");
       renderSeat("finn");
       renderPond();
-      renderSlots(document.querySelector('.you-tray [data-sets="you"]'), state.players.you.sets, "you");
+      const youChip = document.querySelector(".you-tray .set-chip");
+      if (youChip) {
+        youChip.textContent = state.players.you.sets.length + "/3";
+        youChip.classList.toggle("is-arriving", !!(state.arrivingSet && state.arrivingSet.playerId === "you"));
+      }
       renderHand();
       renderWin();
     }
@@ -1750,14 +2119,18 @@
       await aiAsk(g, id);
     }
 
-    function cardShortName(c) {
-      if (c.joker) return "a Joker";
+    function cardShortName(c, asHtml) {
+      if (c.joker) {
+        return asHtml
+          ? 'a joker<span class="joker-inline" aria-label="joker">' + JOKER_HAT + "</span>"
+          : "a joker";
+      }
       const mark = (c.rank || "") + (SUIT_MARK[c.suit] || "");
       if (state && state.wildRank && c.rank === state.wildRank) return mark + " (wild)";
       return mark;
     }
-    function listCardNames(cards) {
-      const names = cards.map(cardShortName);
+    function listCardNames(cards, asHtml) {
+      const names = cards.map(function (c) { return cardShortName(c, asHtml); });
       if (!names.length) return "";
       if (names.length === 1) return names[0];
       if (names.length === 2) return names[0] + " and " + names[1];
@@ -1776,8 +2149,8 @@
     function showLaySheet(set) {
       const sheet = document.getElementById("lay-sheet");
       document.getElementById("lay-sheet-title").textContent = "Lay " + pluralRank(set.rank) + "?";
-      document.getElementById("lay-sheet-copy").textContent =
-        "This set needs a joker or wild: " + listCardNames(set.cards) + ".";
+      document.getElementById("lay-sheet-copy").innerHTML =
+        "This set needs a joker or wild: " + listCardNames(set.cards, true) + ".";
       document.getElementById("lay-sheet-cards").innerHTML = set.cards.map(function (c) {
         return cardFaceHTML(c, { button: false });
       }).join("");
@@ -1891,12 +2264,13 @@
         : [targetId];
       state.busy = true;
       state.transferring = true;
+      state.askingTargets = targets.slice();
       state.selectedRank = null;
       const asker = state.players[askerId];
       if (askerId !== "you") state.turnText = NAMES[askerId] + " is asking…";
       hideBubbles();
       render();
-      showBubble(askerId, askBubbleText(targetId, rank, askAll));
+      showBubble(askerId, "ask", { rank: rank, targetId: targetId, askAll: askAll });
       const okAsk = await sleep(delays().ask);
       if (!okAsk || gen !== g) return;
 
@@ -1912,7 +2286,7 @@
 
       if (gifts.length) {
         gifts.forEach(function (gift) {
-          showBubble(gift.from, answerBubbleText(gift.cards.length, rank, false));
+          showBubble(gift.from, "hit", { rank: rank, count: gift.cards.length, cards: gift.cards });
         });
         nudgeIfNeeded(askerId, gifts.map(function (gift) { return gift.from; }));
         const okAns = await sleep(delays().answer);
@@ -1937,6 +2311,7 @@
         });
         sortHand(asker.hand);
         state.transferring = false;
+        state.askingTargets = null;
         render();
         const okSettle = await sleep(delays().settle);
         if (!okSettle || gen !== g) return;
@@ -1954,10 +2329,10 @@
 
       const empty = state.pond.length === 0;
       if (askAll) {
-        targets.forEach(function (tid) { showBubble(tid, answerBubbleText(0, rank, empty)); });
+        targets.forEach(function (tid) { showBubble(tid, "miss", { rank: rank, emptyPond: empty }); });
         nudgeIfNeeded(askerId, targets);
       } else {
-        showBubble(targets[0], answerBubbleText(0, rank, empty));
+        showBubble(targets[0], "miss", { rank: rank, emptyPond: empty });
         nudgeIfNeeded(askerId, targets);
       }
       const okAns2 = await sleep(delays().answer);
@@ -1965,6 +2340,7 @@
 
       if (empty) {
         state.transferring = false;
+        state.askingTargets = null;
         state.luckyFishReady = true;
         state.inLuckyFishTurn = false;
         state.skippedStreak = 0;
@@ -1985,6 +2361,7 @@
       sortHand(asker.hand);
       const lucky = isNatural(drawn, rank);
       state.transferring = false;
+      state.askingTargets = null;
       render();
       const okSettle2 = await sleep(delays().settle);
       if (!okSettle2 || gen !== g) return;
@@ -1995,6 +2372,7 @@
       if (maybeEnd(state)) return;
       if (lucky && state.luckyFishReady) {
         showToast("Lucky fish! Extra turn");
+        showBubble(askerId, "lucky");
         pulseTurnPill();
         state.luckyFishReady = false;
         state.inLuckyFishTurn = true;
@@ -2482,6 +2860,61 @@
       return g;
     }
 
+    function stageV3Shot(opts) {
+      opts = opts || {};
+      hideBubbles();
+      clearFlights();
+      startFixture("v2-shot");
+      const you = state.players.you;
+      const pip = state.players.pip;
+      const sevens = you.hand.filter(function (c) { return c.rank === "7"; });
+      if (!sevens.length) {
+        you.hand.push({ id: "shot-7h", rank: "7", suit: "hearts" });
+        you.hand.push({ id: "shot-7s", rank: "7", suit: "spades" });
+        sortHand(you.hand);
+      }
+      while (state.pond.length < 24) {
+        state.pond.push({ id: "shot-pond-" + state.pond.length, rank: "9", suit: "clubs" });
+      }
+      while (state.pond.length > 24) state.pond.pop();
+      pip.sets = pip.sets || [];
+      state.players.finn.sets = [{ rank: "K", cards: [
+        { id: "fk1", rank: "K", suit: "spades" },
+        { id: "fk2", rank: "K", suit: "hearts" },
+        { id: "fk3", rank: "K", suit: "clubs" },
+        { id: "fk4", rank: "K", suit: "diamonds" }
+      ]}, { rank: "A", cards: [
+        { id: "fa1", rank: "A", suit: "spades" },
+        { id: "fa2", rank: "A", suit: "hearts" },
+        { id: "fa3", rank: "A", suit: "clubs" },
+        { id: "fa4", rank: "A", suit: "diamonds" }
+      ]}];
+      state.players.you.sets = [{ rank: "Q", cards: [
+        { id: "yq1", rank: "Q", suit: "spades" },
+        { id: "yq2", rank: "Q", suit: "hearts" },
+        { id: "yq3", rank: "Q", suit: "clubs" },
+        { id: "yq4", rank: "Q", suit: "diamonds" }
+      ]}];
+      state.turn = "you";
+      state.phase = "ask";
+      state.turnText = "Your turn";
+      state.busy = false;
+      state.selectedRank = "7";
+      state.askingTargets = opts.askAll ? ["pip", "dot", "finn"] : ["pip"];
+      render();
+      showBubble("you", "ask", { rank: "7", targetId: "pip", askAll: false });
+      const pipSevens = pip.hand.filter(function (c) { return c.rank === "7"; });
+      const hitCards = pipSevens.length ? pipSevens : [{ id: "hit-7h", rank: "7", suit: "hearts" }, { id: "hit-7d", rank: "7", suit: "diamonds" }];
+      showBubble("pip", "hit", { rank: "7", count: Math.max(2, hitCards.length), cards: hitCards });
+      if (opts.jokers) {
+        you.hand.unshift({ id: "shot-j1", joker: true });
+        you.hand.push({ id: "shot-j2", joker: true });
+        render();
+        showBubble("you", "ask", { rank: "7", targetId: "pip", askAll: false });
+        showBubble("pip", "hit", { rank: "7", count: 2, cards: hitCards });
+      }
+    }
+
     function stageReadabilityShot() {
       hideBubbles();
       clearFlights();
@@ -2847,6 +3280,7 @@
       hideBubbles: hideBubbles,
       showBubble: showBubble,
       stageReadabilityShot: stageReadabilityShot,
+      stageV3Shot: stageV3Shot,
       spokenPhrase: spokenPhrase,
       askBubbleText: askBubbleText,
       relayout: relayout,
