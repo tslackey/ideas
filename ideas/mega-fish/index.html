@@ -80,6 +80,7 @@
     button { font: inherit; color: inherit; }
     .table {
       position: relative;
+      z-index: 1;
       width: 100%;
       height: 100%;
       height: 100svh;
@@ -526,6 +527,93 @@
         transform: translateY(-8px);
       }
     }
+    .lay-sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 18;
+      display: none;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      background: rgba(36, 28, 20, 0.45);
+      padding: 12px 12px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--vv-bottom, 0px)));
+    }
+    .lay-sheet.is-on { display: flex; }
+    .lay-sheet-card {
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 20px;
+      width: min(440px, 100%);
+      padding: 20px 16px 16px;
+      box-shadow: var(--shadow);
+      text-align: center;
+      animation: lay-sheet-up 0.22s ease;
+    }
+    @keyframes lay-sheet-up {
+      from { transform: translateY(18px); opacity: 0.4; }
+      to { transform: none; opacity: 1; }
+    }
+    .lay-sheet-card h2 {
+      font-family: var(--rank);
+      font-weight: 560;
+      font-size: 1.55rem;
+      margin: 0 0 8px;
+    }
+    .lay-sheet-copy {
+      margin: 0;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .lay-sheet-cards {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      gap: 6px;
+      margin: 14px 0 16px;
+    }
+    .lay-sheet-cards .card {
+      width: 58px;
+      height: 82px;
+      flex-shrink: 0;
+    }
+    .lay-sheet-cards .card .corner .r { font-size: 13px; }
+    .lay-sheet-cards .card .pip { font-size: 22px; }
+    .lay-sheet-actions {
+      display: flex;
+      gap: 10px;
+    }
+    .lay-sheet-actions button {
+      flex: 1;
+      height: 48px;
+      border-radius: 12px;
+      font-family: var(--ui);
+      font-size: 16px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .lay-sheet-actions [data-lay-choice="keep"] {
+      background: var(--cream);
+      color: var(--ink);
+      border: 1.5px solid var(--line);
+    }
+    .lay-sheet-actions [data-lay-choice="lay"] {
+      background: var(--accent);
+      color: var(--paper);
+      border: 0;
+    }
+    .lay-sheet-actions [data-lay-choice="lay"]:active { background: var(--accent-deep); }
+    .lay-sheet-actions [data-lay-choice="keep"]:active { background: var(--line); }
+    @media (prefers-reduced-motion: reduce) {
+      .lay-sheet-card { animation: none; }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .lay-sheet-card { padding: 12px 14px 12px; }
+      .lay-sheet-card h2 { font-size: 1.2rem; margin-bottom: 4px; }
+      .lay-sheet-cards { margin: 8px 0 10px; }
+      .lay-sheet-cards .card { width: 44px; height: 62px; }
+      .lay-sheet-actions button { height: 40px; font-size: 14px; }
+    }
     .win-overlay {
       position: fixed;
       inset: 0;
@@ -817,6 +905,17 @@
     <div class="hand" id="hand"></div>
     <div class="flight-layer" id="flight-layer" aria-hidden="true"></div>
   </div>
+  <div class="lay-sheet" id="lay-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="lay-sheet-title">
+    <div class="lay-sheet-card">
+      <h2 id="lay-sheet-title">Lay a set?</h2>
+      <p class="lay-sheet-copy" id="lay-sheet-copy"></p>
+      <div class="lay-sheet-cards" id="lay-sheet-cards"></div>
+      <div class="lay-sheet-actions">
+        <button type="button" data-lay-choice="keep">Keep</button>
+        <button type="button" data-lay-choice="lay">Lay it</button>
+      </div>
+    </div>
+  </div>
   <div class="win-overlay" id="win-overlay">
     <div class="win-card">
       <h1 id="win-title">You win!</h1>
@@ -1051,14 +1150,23 @@
       return won;
     }
 
+    // AI rule: always lay a joker- or wild-completed set when it can.
+    // Naturals already auto-lay for everyone. This keeps the AI from sitting
+    // on a finished set and is applied at the start of an AI turn and after
+    // an AI ask or draw.
+    function aiShouldLayManual(s, playerId, set) {
+      if (playerId === "you" || !set) return false;
+      return true;
+    }
+
     function aiLayReadySets(s, playerId) {
       if (playerId === "you") return false;
       let won = false;
       let safety = 0;
       while (safety++ < 8) {
         const manual = collectSets(s, playerId).manual;
-        if (!manual.length) break;
         const set = manual[0];
+        if (!set || !aiShouldLayManual(s, playerId, set)) break;
         showToast(NAMES[playerId] + " laid " + pluralRank(set.rank) + ".");
         if (laySet(s, playerId, set)) won = true;
       }
@@ -1264,7 +1372,7 @@
       let safety = 0;
       while (safety++ < 8) {
         const found = collectSets(s, playerId);
-        const next = found.auto[0] || (playerId !== "you" ? found.manual[0] : null);
+        const next = found.auto[0] || (playerId !== "you" && found.manual[0] && aiShouldLayManual(s, playerId, found.manual[0]) ? found.manual[0] : null);
         if (!next) break;
         const srcRects = sourceRectsFor(playerId, next.cards);
         laySet(s, playerId, next);
@@ -1642,8 +1750,109 @@
       await aiAsk(g, id);
     }
 
+    function cardShortName(c) {
+      if (c.joker) return "a Joker";
+      const mark = (c.rank || "") + (SUIT_MARK[c.suit] || "");
+      if (state && state.wildRank && c.rank === state.wildRank) return mark + " (wild)";
+      return mark;
+    }
+    function listCardNames(cards) {
+      const names = cards.map(cardShortName);
+      if (!names.length) return "";
+      if (names.length === 1) return names[0];
+      if (names.length === 2) return names[0] + " and " + names[1];
+      return names.slice(0, -1).join(", ") + ", and " + names[names.length - 1];
+    }
+
+    let layChoice = null;
+
+    function hideLaySheet() {
+      const sheet = document.getElementById("lay-sheet");
+      if (!sheet) return;
+      sheet.classList.remove("is-on");
+      sheet.setAttribute("hidden", "");
+    }
+
+    function showLaySheet(set) {
+      const sheet = document.getElementById("lay-sheet");
+      document.getElementById("lay-sheet-title").textContent = "Lay " + pluralRank(set.rank) + "?";
+      document.getElementById("lay-sheet-copy").textContent =
+        "This set needs a joker or wild: " + listCardNames(set.cards) + ".";
+      document.getElementById("lay-sheet-cards").innerHTML = set.cards.map(function (c) {
+        return cardFaceHTML(c, { button: false });
+      }).join("");
+      sheet.removeAttribute("hidden");
+      sheet.classList.add("is-on");
+      const layBtn = sheet.querySelector('[data-lay-choice="lay"]');
+      if (layBtn) layBtn.focus();
+    }
+
+    function resolveLayChoice(action) {
+      if (!layChoice) return;
+      const go = layChoice.resolve;
+      layChoice = null;
+      hideLaySheet();
+      go(action === "lay" ? "lay" : "keep");
+    }
+
+    function offerOneManual(set) {
+      return new Promise(function (resolve) {
+        layChoice = { set: set, resolve: resolve };
+        state.busy = true;
+        state.phase = "lay-choice";
+        state.selectedRank = null;
+        state.turnText = "Lay " + pluralRank(set.rank) + "?";
+        showLaySheet(set);
+        render();
+        showLaySheet(set);
+      });
+    }
+
+    // At the end of the human's turn, offer any remaining joker/wild sets
+    // one at a time. Naturals have already auto-laid. Keep skips that rank
+    // for the rest of this turn; Lay it flies the cards to the set slots.
+    async function offerManualLays(g) {
+      if (gen !== g || !state || state.phase === "over") return;
+      const kept = {};
+      let safety = 0;
+      while (safety++ < 8) {
+        if (gen !== g || state.phase === "over") return;
+        const manual = collectSets(state, "you").manual.filter(function (set) {
+          return !kept[set.rank];
+        });
+        if (!manual.length) return;
+        const set = manual[0];
+        const action = await offerOneManual(set);
+        if (gen !== g) return;
+        if (action === "lay") {
+          const srcRects = sourceRectsFor("you", set.cards);
+          const index = state.players.you.sets.length;
+          laySet(state, "you", set);
+          state.arrivingSet = { playerId: "you", index: index };
+          state.busy = true;
+          render();
+          await flyCardGroup(g, set.cards, srcRects, slotRect("you", index), {
+            faceUp: true,
+            duration: delays().setLay
+          });
+          if (gen !== g) return;
+          state.arrivingSet = null;
+          showToast("You laid " + pluralRank(set.rank) + ".");
+          if (maybeEnd(state)) return;
+          render();
+        } else {
+          kept[set.rank] = true;
+        }
+      }
+    }
+
     async function endTurn(g, fromId) {
       if (gen !== g || state.phase === "over") return;
+      if (fromId === "you") {
+        await offerManualLays(g);
+        if (gen !== g || state.phase === "over") return;
+      }
+      hideLaySheet();
       state.luckyFishReady = true;
       state.inLuckyFishTurn = false;
       state.selectedRank = null;
@@ -1877,6 +2086,8 @@
       const g = gen;
       hideBubbles();
       clearFlights();
+      hideLaySheet();
+      if (layChoice) { layChoice.resolve("keep"); layChoice = null; }
       rng = typeof seed === "number" ? mulberry32(seed) : Math.random;
       state = dealFresh();
       render();
@@ -1888,6 +2099,8 @@
       const g = gen;
       hideBubbles();
       clearFlights();
+      hideLaySheet();
+      if (layChoice) { layChoice.resolve("keep"); layChoice = null; }
       rng = typeof seed === "number" ? mulberry32(seed) : Math.random;
       state = dealFresh({ jokerFirst: true });
       render();
@@ -1913,6 +2126,8 @@
       const g = gen;
       hideBubbles();
       clearFlights();
+      hideLaySheet();
+      if (layChoice) { layChoice.resolve("keep"); layChoice = null; }
       rng = typeof opts.seed === "number" ? mulberry32(opts.seed) : Math.random;
       const s = blankState();
       if (name === "demo") {
@@ -2108,6 +2323,107 @@
         s.phase = "ask";
         s.turnText = "Your turn";
         s.luckyFishReady = true;
+        sortHands(s);
+        state = s;
+        render();
+        beginTurn(g, "you");
+        return g;
+      }
+      if (name === "joker-choice") {
+        s.wildCard = makeCard("Q", "hearts", false);
+        s.wildRank = "Q";
+        s.players.you.hand = [
+          makeCard("7", "spades"), makeCard("7", "hearts"), makeCard("7", "diamonds"),
+          makeCard(null, null, true),
+          makeCard("5", "clubs")
+        ];
+        s.players.dot.hand = [makeCard("2", "clubs"), makeCard("4", "hearts")];
+        s.players.pip.hand = [makeCard("2", "diamonds"), makeCard("4", "spades")];
+        s.players.finn.hand = [makeCard("2", "hearts"), makeCard("4", "diamonds")];
+        s.pond = [makeCard("3", "clubs"), makeCard("3", "spades"), makeCard("8", "hearts")];
+        s.turn = "you";
+        s.phase = "ask";
+        s.turnText = "Your turn";
+        sortHands(s);
+        state = s;
+        render();
+        beginTurn(g, "you");
+        return g;
+      }
+      if (name === "joker-multi") {
+        s.wildCard = makeCard("Q", "hearts", false);
+        s.wildRank = "Q";
+        s.players.you.hand = [
+          makeCard("5", "spades"), makeCard("5", "hearts"), makeCard("5", "diamonds"),
+          makeCard("Q", "diamonds"),
+          makeCard("7", "spades"), makeCard("7", "hearts"), makeCard("7", "clubs"),
+          makeCard(null, null, true)
+        ];
+        s.players.dot.hand = [makeCard("2", "clubs"), makeCard("4", "hearts")];
+        s.players.pip.hand = [makeCard("2", "diamonds"), makeCard("4", "spades")];
+        s.players.finn.hand = [makeCard("2", "hearts"), makeCard("4", "diamonds")];
+        s.pond = [makeCard("3", "clubs"), makeCard("8", "spades")];
+        s.turn = "you";
+        s.phase = "ask";
+        s.turnText = "Your turn";
+        sortHands(s);
+        state = s;
+        render();
+        beginTurn(g, "you");
+        return g;
+      }
+      if (name === "ai-joker") {
+        s.wildCard = makeCard("Q", "hearts", false);
+        s.wildRank = "Q";
+        s.players.you.hand = [makeCard("3", "clubs"), makeCard("4", "hearts")];
+        s.players.dot.hand = [makeCard("3", "spades"), makeCard("5", "hearts")];
+        s.players.pip.hand = [makeCard("3", "diamonds"), makeCard("5", "spades")];
+        s.players.finn.hand = [
+          makeCard("9", "spades"), makeCard("9", "hearts"), makeCard("9", "diamonds"),
+          makeCard(null, null, true),
+          makeCard("2", "clubs")
+        ];
+        s.pond = [makeCard("8", "clubs"), makeCard("8", "spades")];
+        s.turn = "finn";
+        s.phase = "ai";
+        s.turnText = "Finn is asking…";
+        sortHands(s);
+        state = s;
+        render();
+        beginTurn(g, "finn");
+        return g;
+      }
+      if (name === "stuck-then-choice") {
+        s.wildCard = makeCard("Q", "hearts", false);
+        s.wildRank = "Q";
+        s.players.you.hand = [makeCard("Q", "diamonds"), makeCard(null, null, true)];
+        s.players.dot.hand = [makeCard("2", "clubs"), makeCard("4", "hearts")];
+        s.players.pip.hand = [makeCard("2", "diamonds"), makeCard("5", "spades")];
+        s.players.finn.hand = [makeCard("2", "hearts"), makeCard("5", "clubs")];
+        s.pond = [makeCard("3", "clubs"), makeCard("7", "spades"), makeCard("7", "hearts")];
+        s.turn = "you";
+        s.phase = "ask";
+        s.turnText = "Your turn";
+        sortHands(s);
+        state = s;
+        render();
+        beginTurn(g, "you");
+        return g;
+      }
+      if (name === "lay-empty") {
+        s.wildCard = makeCard("Q", "hearts", false);
+        s.wildRank = "Q";
+        s.players.you.hand = [
+          makeCard("7", "spades"), makeCard("7", "hearts"), makeCard("7", "diamonds"),
+          makeCard(null, null, true)
+        ];
+        s.players.dot.hand = [makeCard("2", "clubs"), makeCard("4", "hearts")];
+        s.players.pip.hand = [makeCard("2", "diamonds"), makeCard("4", "spades")];
+        s.players.finn.hand = [makeCard("2", "hearts"), makeCard("4", "diamonds")];
+        s.pond = [makeCard("3", "clubs"), makeCard("3", "spades"), makeCard("8", "hearts"), makeCard("8", "clubs")];
+        s.turn = "you";
+        s.phase = "ask";
+        s.turnText = "Your turn";
         sortHands(s);
         state = s;
         render();
@@ -2398,6 +2714,14 @@
       if (e.target.closest("[data-action=again]")) newGame();
     });
 
+    document.getElementById("lay-sheet").addEventListener("click", function (e) {
+      const btn = e.target.closest("[data-lay-choice]");
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      resolveLayChoice(btn.getAttribute("data-lay-choice"));
+    });
+
     function syncAskModeUI() {
       document.querySelectorAll("[data-ask-mode]").forEach(function (btn) {
         btn.setAttribute("aria-checked", btn.getAttribute("data-ask-mode") === askMode ? "true" : "false");
@@ -2533,6 +2857,23 @@
       forceHandSize: forceHandSize,
       countCards: countCards,
       dealWithJokerFirst: dealWithJokerFirst,
+      endTurnNow: function () { return endTurn(gen, state && state.turn === "you" ? "you" : (state && state.turn) || "you"); },
+      getLayOffer: function () {
+        if (!layChoice) return null;
+        return {
+          rank: layChoice.set.rank,
+          cards: layChoice.set.cards.map(function (c) {
+            return { id: c.id, rank: c.rank, suit: c.suit, joker: !!c.joker };
+          }),
+          phase: state.phase,
+          title: document.getElementById("lay-sheet-title") && document.getElementById("lay-sheet-title").textContent,
+          copy: document.getElementById("lay-sheet-copy") && document.getElementById("lay-sheet-copy").textContent,
+          open: document.getElementById("lay-sheet").classList.contains("is-on")
+        };
+      },
+      resolveLayChoice: resolveLayChoice,
+      ask: function (target, rank) { return performAsk(gen, "you", target, rank); },
+      aiShouldLayManual: function (id, set) { return aiShouldLayManual(state, id || "finn", set || { rank: "9" }); },
     };
 
     newGame();
