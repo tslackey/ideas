@@ -524,127 +524,81 @@
           placeSpider(hub);
         }
 
-        function buildOrbPatch(hubDir, patchAngle, radials, rings) {
-          const lift0 = 0.065;
-          const hp = geodesicPoint(hubDir, 0, 0, lift0);
-          const h = addNode(hp.x, hp.y, hp.z, { mass: 1.2 });
-          const grid = [];
-          const rim = [];
-          for (let i = 0; i < radials; i++) {
-            grid[i] = [];
-            const ang = (i / radials) * TAU + (rng() - 0.5) * 0.1;
-            for (let k = 0; k < rings; k++) {
-              const t = (k + 1) / rings;
-              const geo = patchAngle * (0.08 + 0.92 * Math.pow(t, 0.92));
-              const lift = lift0 + 0.04 * t;
-              const p = geodesicPoint(hubDir, ang, geo, lift);
-              const dew = k > rings * 0.4 && rng() < 0.14;
-              grid[i][k] = addNode(p.x, p.y, p.z, { mass: dew ? 1.4 : 0.85, dew: dew });
-              if (k === 0) addSpring(h, grid[i][0], KIND.radial, 0.97);
-              else addSpring(grid[i][k - 1], grid[i][k], KIND.radial, 0.97);
-            }
-            rim.push(grid[i][rings - 1]);
-          }
-          for (let i = 0; i < radials; i++) {
-            addSpring(rim[i], rim[(i + 1) % radials], KIND.frame, 0.98);
-          }
-          const inner = 2;
-          for (let k = inner; k < rings; k++) {
-            const kind = k < inner + 2 ? KIND.aux : KIND.spiral;
-            for (let i = 0; i < radials; i++) {
-              const j = (i + 1) % radials;
-              if (i === radials - 1 && k < rings - 1) addSpring(grid[i][k], grid[0][k + 1], kind);
-              else addSpring(grid[i][k], grid[j][k], kind);
-            }
-          }
-          return { hub: h, rim: rim };
+        function pinNode(id) {
+          const n = nodes[id];
+          if (!n) return;
+          n.pinned = true;
+          n.invMass = 0;
+          n.pinX = n.x;
+          n.pinY = n.y;
+          n.pinZ = n.z;
         }
 
-        function addGeodesicChain(a, b, segs, kind, lift) {
-          const pa = nodes[a];
-          const pb = nodes[b];
-          if (segs < 2) {
-            addSpring(a, b, kind, 0.97);
-            return;
-          }
-          let prev = a;
-          for (let i = 1; i < segs; i++) {
-            const p = slerp(pa, pb, i / segs);
-            const r = SPHERE_R + lift;
-            const n = addNode(p.x * r, p.y * r, p.z * r, { mass: 0.8 });
-            addSpring(prev, n, kind, 0.97);
-            prev = n;
-          }
-          addSpring(prev, b, kind, 0.97);
-        }
-
-        function nearestNub(idx) {
-          const n = nodes[idx];
-          let best = nubs[0];
-          let bestD = Infinity;
-          for (let i = 0; i < nubs.length; i++) {
-            const u = nodes[nubs[i]];
-            const d = hypot3(u.x - n.x, u.y - n.y, u.z - n.z);
-            if (d < bestD) {
-              bestD = d;
-              best = nubs[i];
-            }
-          }
-          return best;
+        function addSurfaceNub(nx, ny, nz) {
+          const L = hypot3(nx, ny, nz) || 1;
+          nubs.push(addNode((nx / L) * SPHERE_R, (ny / L) * SPHERE_R, (nz / L) * SPHERE_R, { pinned: true }));
         }
 
         function buildSphereWeb() {
           clearWorld();
           nubs = [];
-          const nubCount = 7;
-          for (let i = 0; i < nubCount; i++) {
-            const t = ((i + 0.18 * rng()) / nubCount) * TAU;
-            const y = clamp(-0.62 + (i % 3) * 0.5 + (rng() - 0.5) * 0.16, -0.82, 0.82);
-            const rr = Math.sqrt(Math.max(0.08, 1 - y * y));
-            const x = rr * Math.cos(t);
-            const z = rr * Math.sin(t);
-            const L = Math.hypot(x, y, z) || 1;
-            nubs.push(addNode((x / L) * SPHERE_R, (y / L) * SPHERE_R, (z / L) * SPHERE_R, { pinned: true }));
+
+          const meridians = coarse ? 10 : 12;
+          const rings = coarse ? 16 : 18;
+          const lift = 0.055;
+          const theta0 = 0.16;
+          const theta1 = Math.PI - 0.16;
+
+          const cp = Math.cos(pitch);
+          const hubDir = normalizeObj({
+            x: cp * Math.sin(yaw) + (rng() - 0.5) * 0.06,
+            y: Math.sin(pitch) + (rng() - 0.5) * 0.04,
+            z: cp * Math.cos(yaw) + (rng() - 0.5) * 0.06,
+          });
+
+          const hp = geodesicPoint(hubDir, 0, 0, lift);
+          hub = addNode(hp.x, hp.y, hp.z, { pinned: true, mass: 1.2 });
+          const southP = geodesicPoint(hubDir, 0, Math.PI, lift);
+          const south = addNode(southP.x, southP.y, southP.z, { pinned: true, mass: 1.2 });
+          addSurfaceNub(hp.x, hp.y, hp.z);
+          addSurfaceNub(southP.x, southP.y, southP.z);
+
+          const phi0 = rng() * 0.4;
+          const grid = [];
+          for (let m = 0; m < meridians; m++) {
+            grid[m] = [];
+            const phi = phi0 + (m / meridians) * TAU;
+            for (let k = 0; k < rings; k++) {
+              const t = k / (rings - 1);
+              const theta = theta0 + t * (theta1 - theta0);
+              const p = geodesicPoint(hubDir, phi, theta, lift);
+              const mid = t > 0.18 && t < 0.82;
+              const dew = mid && rng() < 0.11;
+              grid[m][k] = addNode(p.x, p.y, p.z, { mass: dew ? 1.3 : 0.85, dew: dew });
+              if (k === 0) addSpring(hub, grid[m][0], KIND.radial, 1);
+              else addSpring(grid[m][k - 1], grid[m][k], KIND.radial, 1);
+            }
+            addSpring(grid[m][rings - 1], south, KIND.radial, 1);
           }
 
-          const dirA = normalizeObj({
-            x: 0.28 + (rng() - 0.5) * 0.15,
-            y: 0.32 + (rng() - 0.5) * 0.12,
-            z: 1,
-          });
-          const dirB = normalizeObj({
-            x: -0.34 + (rng() - 0.5) * 0.12,
-            y: -0.22 + (rng() - 0.5) * 0.12,
-            z: -1,
-          });
-          const radials = coarse ? 9 : 11;
-          const rings = coarse ? 9 : 11;
-          const patchA = buildOrbPatch(dirA, 1.02, radials, rings);
-          const patchB = buildOrbPatch(dirB, 0.96, radials - 1, rings - 1);
-          hub = patchA.hub;
-          [patchA.hub, patchB.hub].forEach(function (id) {
+          for (let k = 0; k < rings; k++) {
+            const t = k / (rings - 1);
+            const theta = theta0 + t * (theta1 - theta0);
+            const ringR = Math.sin(theta);
+            if (ringR < 0.34) continue;
+            const kind = ringR < 0.52 ? KIND.aux : KIND.spiral;
+            for (let m = 0; m < meridians; m++) {
+              addSpring(grid[m][k], grid[(m + 1) % meridians][k], kind, 1);
+            }
+          }
+
+          const kEq = Math.round(((Math.PI * 0.5 - theta0) / (theta1 - theta0)) * (rings - 1));
+          const step = Math.max(2, Math.round(meridians / 4));
+          for (let m = 0; m < meridians; m += step) {
+            const id = grid[m][kEq];
+            pinNode(id);
             const n = nodes[id];
-            n.pinned = true;
-            n.invMass = 0;
-            n.pinX = n.x;
-            n.pinY = n.y;
-            n.pinZ = n.z;
-          });
-
-          for (let i = 0; i < patchA.rim.length; i++) {
-            const nub = nearestNub(patchA.rim[i]);
-            addGeodesicChain(patchA.rim[i], nub, 4, KIND.moor, 0.055);
-          }
-          for (let i = 0; i < patchB.rim.length; i++) {
-            const nub = nearestNub(patchB.rim[i]);
-            addGeodesicChain(patchB.rim[i], nub, 4, KIND.moor, 0.055);
-          }
-
-          const wraps = 4;
-          for (let w = 0; w < wraps; w++) {
-            const ia = Math.floor((w / wraps) * patchA.rim.length) % patchA.rim.length;
-            const ib = Math.floor((w / wraps) * patchB.rim.length + patchB.rim.length * 0.5) % patchB.rim.length;
-            addGeodesicChain(patchA.rim[ia], patchB.rim[ib], 9, KIND.wrap, 0.06);
+            addSurfaceNub(n.x, n.y, n.z);
           }
 
           rebuildAdj();
