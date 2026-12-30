@@ -44,4 +44,11 @@ window.IDEAS = [
     date: "2026-11-28",
     tag: "game",
   },
+  {
+    slug: "spiderweb",
+    title: "Spiderweb",
+    blurb: "An orb web you can pull, pluck and snip — stretched on a plane, or wrapped around a glass sphere.",
+    date: "2026-12-30",
+    tag: "sim",
+  },
 ];
