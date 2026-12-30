@@ -1,0 +1,2045 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0c1210" />
+    <title>Spiderweb · ideas</title>
+    <meta
+      name="description"
+      content="Pull, pluck and snip an orb web on a flat plane, or a true 3D web wrapped around a glass sphere."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;650&family=Fraunces:opsz,wght@9..144,560&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="../../css/idea.css" />
+    <style>
+      :root {
+        --ink: #f3ead6;
+        --dock: rgba(8, 12, 10, 0.62);
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        overflow: hidden;
+        overscroll-behavior: none;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+        background: #0c1210;
+        color: var(--ink);
+        font-family: var(--sans);
+      }
+
+      .idea-bar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        color: var(--ink);
+        text-shadow: 0 1px 10px rgba(0, 0, 0, 0.45);
+        padding-top: calc(0.85rem + env(safe-area-inset-top, 0px));
+        padding-left: calc(1.1rem + env(safe-area-inset-left, 0px));
+        padding-right: calc(1.1rem + env(safe-area-inset-right, 0px));
+        padding-bottom: 0.85rem;
+        z-index: 10;
+      }
+
+      .idea-bar a {
+        justify-self: start;
+      }
+
+      .idea-bar .toy-name {
+        justify-self: end;
+      }
+
+      .idea-bar .hint {
+        justify-self: center;
+        margin: 0;
+        font-size: 0.78rem;
+        font-weight: 550;
+        letter-spacing: 0.03em;
+        opacity: 0.82;
+        pointer-events: none;
+        white-space: nowrap;
+      }
+
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+        z-index: 1;
+      }
+
+      canvas.is-pulling {
+        cursor: grabbing;
+      }
+
+      canvas.is-snip {
+        cursor: crosshair;
+      }
+
+      .dock {
+        position: fixed;
+        z-index: 10;
+        left: 50%;
+        bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        pointer-events: none;
+        max-width: calc(100% - 1.2rem);
+      }
+
+      .dock > * {
+        pointer-events: auto;
+      }
+
+      .seg,
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--dock);
+        box-shadow:
+          inset 0 0 0 1px rgba(243, 234, 214, 0.14),
+          0 10px 28px -18px rgba(0, 0, 0, 0.8);
+        backdrop-filter: blur(12px);
+      }
+
+      .dock button {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: rgba(243, 234, 214, 0.78);
+        font: inherit;
+        font-size: 0.86rem;
+        font-weight: 650;
+        letter-spacing: 0.02em;
+        padding: 0.48rem 0.95rem;
+        min-height: 42px;
+        border-radius: 999px;
+        cursor: pointer;
+        touch-action: manipulation;
+        white-space: nowrap;
+      }
+
+      .seg button[aria-checked="true"],
+      .tools button.primary {
+        background: #f3ead6;
+        color: #241c14;
+      }
+
+      .tools button[aria-pressed="true"] {
+        background: #c24d2c;
+        color: #fffaf3;
+      }
+
+      .caption {
+        position: fixed;
+        z-index: 10;
+        left: 0;
+        right: 0;
+        bottom: calc(4.1rem + env(safe-area-inset-bottom, 0px));
+        margin: 0;
+        text-align: center;
+        font-size: 0.76rem;
+        font-weight: 550;
+        letter-spacing: 0.04em;
+        color: rgba(243, 234, 214, 0.55);
+        pointer-events: none;
+        text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+      }
+
+      @media (max-width: 560px) {
+        .idea-bar .hint {
+          display: none;
+        }
+
+        .dock {
+          gap: 0.35rem;
+        }
+
+        .dock button {
+          padding: 0.45rem 0.72rem;
+          font-size: 0.8rem;
+        }
+      }
+
+      @media (orientation: landscape) and (max-height: 500px) {
+        .idea-bar {
+          padding-top: calc(0.4rem + env(safe-area-inset-top, 0px));
+          padding-bottom: 0.4rem;
+        }
+
+        .idea-bar .hint,
+        .caption {
+          display: none;
+        }
+
+        .dock {
+          bottom: calc(0.4rem + env(safe-area-inset-bottom, 0px));
+        }
+
+        .dock button {
+          min-height: 36px;
+          padding: 0.32rem 0.78rem;
+          font-size: 0.8rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="idea-bar">
+      <a href="../../">← ideas</a>
+      <p class="hint" id="bar-hint">drag silk · tap to pluck</p>
+      <span class="toy-name">Spiderweb</span>
+    </nav>
+    <canvas id="web" aria-label="Spiderweb simulation"></canvas>
+    <p class="caption" id="caption">drag a thread · tap to pluck · snip to cut</p>
+    <div class="dock">
+      <div class="seg" role="radiogroup" aria-label="Web shape">
+        <button type="button" role="radio" id="mode-plane" aria-checked="true">Plane</button>
+        <button type="button" role="radio" id="mode-sphere" aria-checked="false">Sphere</button>
+      </div>
+      <div class="tools">
+        <button type="button" id="snip" aria-pressed="false">Snip</button>
+        <button type="button" id="anew" class="primary">New web</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        "use strict";
+
+        const TAU = Math.PI * 2;
+        const SPHERE_R = 1;
+        const KIND = { moor: 0, frame: 1, radial: 2, aux: 3, spiral: 4, wrap: 5 };
+        const STIFF = [0.92, 0.78, 0.58, 0.4, 0.24, 0.52];
+        const TEAR = [3.8, 3.4, 3.1, 2.7, 2.45, 3.2];
+        const WIDTH = [2.4, 2.05, 1.55, 1.05, 1.35, 1.7];
+        const SILK = ["#efe6d2", "#f4ead8", "#f7f0de", "#e8dcc0", "#efd7a4", "#e9dfc8"];
+
+        const canvas = document.getElementById("web");
+        const ctx = canvas.getContext("2d", { alpha: false });
+        const caption = document.getElementById("caption");
+        const barHint = document.getElementById("bar-hint");
+        const btnPlane = document.getElementById("mode-plane");
+        const btnSphere = document.getElementById("mode-sphere");
+        const btnSnip = document.getElementById("snip");
+        const btnNew = document.getElementById("anew");
+
+        const reducedMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+        const coarseMq = window.matchMedia("(pointer: coarse)");
+        let reduced = reducedMq.matches;
+        let coarse = coarseMq.matches;
+        reducedMq.addEventListener("change", function (e) {
+          reduced = e.matches;
+        });
+        coarseMq.addEventListener("change", function (e) {
+          coarse = e.matches;
+        });
+
+        let mode = "plane";
+        let snipOn = false;
+        let width = 1;
+        let height = 1;
+        let viewX = 0;
+        let viewY = 0;
+        let simScale = 200;
+        let seed = 1;
+        let rng = Math.random;
+
+        const nodes = [];
+        const springs = [];
+        let nubs = [];
+        let twigs = [];
+        let hub = 0;
+        let adj = [];
+
+        let yaw = 0.42;
+        let pitch = 0.32;
+        let camDist = 3.55;
+        let camX = 0;
+        let camY = 0;
+        let camZ = 3;
+        let fwdX = 0;
+        let fwdY = 0;
+        let fwdZ = -1;
+        let rightX = 1;
+        let rightY = 0;
+        let rightZ = 0;
+        let upX = 0;
+        let upY = 1;
+        let upZ = 0;
+        let projF = 1;
+
+        const pointers = new Map();
+        let grab = null;
+        let orbit = null;
+        let pinch = null;
+        let slash = null;
+        let lastCutAt = 0;
+
+        const particles = [];
+        const stars = [];
+        let spider = null;
+        let lastPluck = null;
+        let cutLog = [];
+        let time = 0;
+        let lastTs = 0;
+        let audioCtx = null;
+        let captionTimer = 0;
+
+        function mulberry32(a) {
+          return function () {
+            a |= 0;
+            a = (a + 0x6d2b79f5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+          };
+        }
+
+        function clamp(v, a, b) {
+          return v < a ? a : v > b ? b : v;
+        }
+
+        function lerp(a, b, t) {
+          return a + (b - a) * t;
+        }
+
+        function hypot3(x, y, z) {
+          return Math.hypot(x, y, z);
+        }
+
+        function vdot(ax, ay, az, bx, by, bz) {
+          return ax * bx + ay * by + az * bz;
+        }
+
+        function normalizeObj(a) {
+          const L = Math.hypot(a.x, a.y, a.z) || 1;
+          return { x: a.x / L, y: a.y / L, z: a.z / L };
+        }
+
+        function crossObj(a, b) {
+          return {
+            x: a.y * b.z - a.z * b.y,
+            y: a.z * b.x - a.x * b.z,
+            z: a.x * b.y - a.y * b.x,
+          };
+        }
+
+        function dotObj(a, b) {
+          return a.x * b.x + a.y * b.y + a.z * b.z;
+        }
+
+        function slerp(a, b, t) {
+          const na = normalizeObj(a);
+          const nb = normalizeObj(b);
+          let d = clamp(dotObj(na, nb), -1, 1);
+          const omega = Math.acos(d);
+          if (omega < 1e-4) {
+            return normalizeObj({
+              x: na.x + (nb.x - na.x) * t,
+              y: na.y + (nb.y - na.y) * t,
+              z: na.z + (nb.z - na.z) * t,
+            });
+          }
+          if (omega > Math.PI - 0.02) {
+            const axis = Math.abs(na.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+            const via = normalizeObj(crossObj(na, axis));
+            return t < 0.5 ? slerp(na, via, t * 2) : slerp(via, nb, t * 2 - 1);
+          }
+          const so = Math.sin(omega);
+          const s1 = Math.sin((1 - t) * omega) / so;
+          const s2 = Math.sin(t * omega) / so;
+          return { x: na.x * s1 + nb.x * s2, y: na.y * s1 + nb.y * s2, z: na.z * s1 + nb.z * s2 };
+        }
+
+        function geodesicPoint(hubDir, radialAngle, geoDist, lift) {
+          const upGuess = Math.abs(hubDir.y) < 0.9 ? { x: 0, y: 1, z: 0 } : { x: 1, y: 0, z: 0 };
+          const right = normalizeObj(crossObj(upGuess, hubDir));
+          const trueUp = crossObj(hubDir, right);
+          const ca = Math.cos(radialAngle);
+          const sa = Math.sin(radialAngle);
+          const tx = ca * right.x + sa * trueUp.x;
+          const ty = ca * right.y + sa * trueUp.y;
+          const tz = ca * right.z + sa * trueUp.z;
+          const c = Math.cos(geoDist);
+          const s = Math.sin(geoDist);
+          const r = SPHERE_R + lift;
+          return {
+            x: (hubDir.x * c + tx * s) * r,
+            y: (hubDir.y * c + ty * s) * r,
+            z: (hubDir.z * c + tz * s) * r,
+          };
+        }
+
+        function addNode(x, y, z, opt) {
+          opt = opt || {};
+          const n = {
+            x: x,
+            y: y,
+            z: z || 0,
+            px: x,
+            py: y,
+            pz: z || 0,
+            invMass: opt.pinned ? 0 : 1 / (opt.mass || 1),
+            pinned: !!opt.pinned,
+            pinX: x,
+            pinY: y,
+            pinZ: z || 0,
+            dew: !!opt.dew,
+            alive: true,
+            restR: Math.hypot(x, y || 0, z || 0),
+          };
+          nodes.push(n);
+          return nodes.length - 1;
+        }
+
+        function addSpring(a, b, kind, taut) {
+          if (a === b || a < 0 || b < 0) return -1;
+          const na = nodes[a];
+          const nb = nodes[b];
+          const dist = hypot3(nb.x - na.x, nb.y - na.y, nb.z - na.z);
+          if (dist < 1e-5) return -1;
+          const t =
+            taut != null
+              ? taut
+              : kind === KIND.spiral
+                ? mode === "sphere"
+                  ? 0.985
+                  : 1.02
+                : kind === KIND.aux
+                  ? mode === "sphere"
+                    ? 0.97
+                    : 1.0
+                  : 0.97;
+          springs.push({
+            a: a,
+            b: b,
+            kind: kind,
+            rest: dist * t,
+            stiff: STIFF[kind],
+            tear: TEAR[kind],
+            alive: true,
+          });
+          return springs.length - 1;
+        }
+
+        function rebuildAdj() {
+          adj = new Array(nodes.length);
+          for (let i = 0; i < nodes.length; i++) adj[i] = [];
+          for (let i = 0; i < springs.length; i++) {
+            const s = springs[i];
+            if (!s.alive) continue;
+            adj[s.a].push(s.b);
+            adj[s.b].push(s.a);
+          }
+        }
+
+        function clearWorld() {
+          nodes.length = 0;
+          springs.length = 0;
+          nubs = [];
+          twigs = [];
+          particles.length = 0;
+          cutLog = [];
+          grab = null;
+          lastPluck = null;
+          canvas.classList.remove("is-pulling");
+        }
+
+        function buildPlaneWeb() {
+          clearWorld();
+          const radials = 12;
+          const rings = coarse ? 14 : 17;
+          const angles = [];
+          const rimR = [];
+          for (let i = 0; i < radials; i++) {
+            const a = (i / radials) * TAU + (rng() - 0.5) * 0.14;
+            angles.push(a);
+            rimR.push(1.0 * (1 + 0.11 * Math.sin(2.1 * a + seed) + (rng() - 0.5) * 0.07));
+          }
+          hub = addNode((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.04, 0, { mass: 1.35 });
+          const grid = [];
+          for (let i = 0; i < radials; i++) {
+            grid[i] = [];
+            const ca = Math.cos(angles[i]);
+            const sa = Math.sin(angles[i]);
+            for (let k = 0; k < rings; k++) {
+              const t = (k + 1) / rings;
+              const r = rimR[i] * (0.055 + 0.945 * Math.pow(t, 0.9));
+              const j = 1 + (rng() - 0.5) * 0.03;
+              const dew = k > rings * 0.45 && rng() < 0.16;
+              grid[i][k] = addNode(ca * r * j, sa * r * j, 0, {
+                mass: dew ? 1.55 : 0.9,
+                dew: dew,
+              });
+              if (k === 0) addSpring(hub, grid[i][0], KIND.radial, 0.97);
+              else addSpring(grid[i][k - 1], grid[i][k], KIND.radial, 0.975);
+            }
+            const twR = rimR[i] * (1.2 + rng() * 0.06);
+            const tw = addNode(ca * twR, sa * twR, 0, { pinned: true });
+            twigs.push(tw);
+            addSpring(grid[i][rings - 1], tw, KIND.moor, 0.94);
+          }
+          for (let i = 0; i < radials; i++) {
+            const j = (i + 1) % radials;
+            addSpring(grid[i][rings - 1], grid[j][rings - 1], KIND.frame, 0.98);
+            addSpring(twigs[i], twigs[j], KIND.frame, 0.99);
+          }
+          const inner = 2;
+          for (let k = inner; k < rings; k++) {
+            const kind = k < inner + 3 ? KIND.aux : KIND.spiral;
+            for (let i = 0; i < radials; i++) {
+              const j = (i + 1) % radials;
+              if (i === radials - 1 && k < rings - 1) {
+                addSpring(grid[i][k], grid[0][k + 1], kind, kind === KIND.spiral ? 1.03 : 1.0);
+              } else {
+                addSpring(grid[i][k], grid[j][k], kind, kind === KIND.spiral ? 1.03 : 1.0);
+              }
+            }
+          }
+          rebuildAdj();
+          placeSpider(hub);
+        }
+
+        function pinNode(id) {
+          const n = nodes[id];
+          if (!n) return;
+          n.pinned = true;
+          n.invMass = 0;
+          n.pinX = n.x;
+          n.pinY = n.y;
+          n.pinZ = n.z;
+        }
+
+        function addSurfaceNub(nx, ny, nz) {
+          const L = hypot3(nx, ny, nz) || 1;
+          nubs.push(addNode((nx / L) * SPHERE_R, (ny / L) * SPHERE_R, (nz / L) * SPHERE_R, { pinned: true }));
+        }
+
+        function buildSphereWeb() {
+          clearWorld();
+          nubs = [];
+
+          const meridians = coarse ? 10 : 12;
+          const rings = coarse ? 16 : 18;
+          const lift = 0.055;
+          const theta0 = 0.16;
+          const theta1 = Math.PI - 0.16;
+
+          const cp = Math.cos(pitch);
+          const hubDir = normalizeObj({
+            x: cp * Math.sin(yaw) + (rng() - 0.5) * 0.06,
+            y: Math.sin(pitch) + (rng() - 0.5) * 0.04,
+            z: cp * Math.cos(yaw) + (rng() - 0.5) * 0.06,
+          });
+
+          const hp = geodesicPoint(hubDir, 0, 0, lift);
+          hub = addNode(hp.x, hp.y, hp.z, { pinned: true, mass: 1.2 });
+          const southP = geodesicPoint(hubDir, 0, Math.PI, lift);
+          const south = addNode(southP.x, southP.y, southP.z, { pinned: true, mass: 1.2 });
+          addSurfaceNub(hp.x, hp.y, hp.z);
+          addSurfaceNub(southP.x, southP.y, southP.z);
+
+          const phi0 = rng() * 0.4;
+          const grid = [];
+          for (let m = 0; m < meridians; m++) {
+            grid[m] = [];
+            const phi = phi0 + (m / meridians) * TAU;
+            for (let k = 0; k < rings; k++) {
+              const t = k / (rings - 1);
+              const theta = theta0 + t * (theta1 - theta0);
+              const p = geodesicPoint(hubDir, phi, theta, lift);
+              const mid = t > 0.18 && t < 0.82;
+              const dew = mid && rng() < 0.11;
+              grid[m][k] = addNode(p.x, p.y, p.z, { mass: dew ? 1.3 : 0.85, dew: dew });
+              if (k === 0) addSpring(hub, grid[m][0], KIND.radial, 1);
+              else addSpring(grid[m][k - 1], grid[m][k], KIND.radial, 1);
+            }
+            addSpring(grid[m][rings - 1], south, KIND.radial, 1);
+          }
+
+          for (let k = 0; k < rings; k++) {
+            const t = k / (rings - 1);
+            const theta = theta0 + t * (theta1 - theta0);
+            const ringR = Math.sin(theta);
+            if (ringR < 0.34) continue;
+            const kind = ringR < 0.52 ? KIND.aux : KIND.spiral;
+            for (let m = 0; m < meridians; m++) {
+              addSpring(grid[m][k], grid[(m + 1) % meridians][k], kind, 1);
+            }
+          }
+
+          const kEq = Math.round(((Math.PI * 0.5 - theta0) / (theta1 - theta0)) * (rings - 1));
+          const step = Math.max(2, Math.round(meridians / 4));
+          for (let m = 0; m < meridians; m += step) {
+            const id = grid[m][kEq];
+            pinNode(id);
+            const n = nodes[id];
+            addSurfaceNub(n.x, n.y, n.z);
+          }
+
+          rebuildAdj();
+          placeSpider(hub);
+        }
+
+        function placeSpider(at) {
+          spider = {
+            node: at,
+            dest: at,
+            path: [],
+            t: 0,
+            phase: 0,
+            mode: "idle",
+            wait: reduced ? 0 : 1.2,
+            attend: at,
+            repair: null,
+          };
+        }
+
+        function cutSpring(s, fromSpider) {
+          if (!s || !s.alive) return;
+          s.alive = false;
+          const a = nodes[s.a];
+          const b = nodes[s.b];
+          const mx = (a.x + b.x) * 0.5;
+          const my = (a.y + b.y) * 0.5;
+          const mz = (a.z + b.z) * 0.5;
+          burst(mx, my, mz, 7);
+          if (!fromSpider) {
+            cutLog.push({
+              a: s.a,
+              b: s.b,
+              kind: s.kind,
+              rest: s.rest,
+              stiff: s.stiff,
+              tear: s.tear,
+              at: time,
+            });
+            lastPluck = { node: s.a, t: time };
+            if (spider) {
+              spider.mode = "alert";
+              spider.attend = s.a;
+              spider.wait = 0.28;
+            }
+            ping(220 + s.kind * 40, 0.09, 0.18);
+          }
+          rebuildAdj();
+        }
+
+        function burst(x, y, z, n) {
+          for (let i = 0; i < n; i++) {
+            particles.push({
+              x: x,
+              y: y,
+              z: z,
+              vx: (rng() - 0.5) * 1.1,
+              vy: (rng() - 0.5) * 1.1 - (mode === "plane" ? 0.15 : 0),
+              vz: (rng() - 0.5) * 1.1,
+              life: 0.7 + rng() * 0.35,
+            });
+          }
+          if (particles.length > 90) particles.splice(0, particles.length - 90);
+        }
+
+        function ensureAudio() {
+          if (reduced || audioCtx) return;
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC) audioCtx = new AC();
+          } catch (err) {
+            audioCtx = null;
+          }
+        }
+
+        function ping(freq, amp, dur) {
+          if (reduced || !audioCtx) return;
+          try {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "sine";
+            o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.55), audioCtx.currentTime + dur);
+            g.gain.setValueAtTime(amp, audioCtx.currentTime);
+            g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start();
+            o.stop(audioCtx.currentTime + dur + 0.02);
+          } catch (err) {}
+        }
+
+        function updateCamera() {
+          const cp = Math.cos(pitch);
+          const sp = Math.sin(pitch);
+          const cy = Math.cos(yaw);
+          const sy = Math.sin(yaw);
+          camX = camDist * cp * sy;
+          camY = camDist * sp;
+          camZ = camDist * cp * cy;
+          const fl = hypot3(camX, camY, camZ) || 1;
+          fwdX = -camX / fl;
+          fwdY = -camY / fl;
+          fwdZ = -camZ / fl;
+          rightX = fwdY * 0 - fwdZ * 1;
+          rightY = fwdZ * 0 - fwdX * 0;
+          rightZ = fwdX * 1 - fwdY * 0;
+          const rl = hypot3(rightX, rightY, rightZ) || 1;
+          rightX /= rl;
+          rightY /= rl;
+          rightZ /= rl;
+          upX = rightY * fwdZ - rightZ * fwdY;
+          upY = rightZ * fwdX - rightX * fwdZ;
+          upZ = rightX * fwdY - rightY * fwdX;
+          projF = Math.min(width, height) * 0.46 / Math.tan(0.38);
+        }
+
+        function project(x, y, z, out) {
+          const rx = x - camX;
+          const ry = y - camY;
+          const rz = z - camZ;
+          const cz = rx * fwdX + ry * fwdY + rz * fwdZ;
+          if (cz < 0.08) {
+            out.ok = false;
+            return out;
+          }
+          const cx = rx * rightX + ry * rightY + rz * rightZ;
+          const cy = rx * upX + ry * upY + rz * upZ;
+          out.sx = width * 0.5 + (cx * projF) / cz;
+          out.sy = height * 0.5 - (cy * projF) / cz;
+          out.cz = cz;
+          out.ok = true;
+          return out;
+        }
+
+        function pointOccluded(x, y, z) {
+          const dx = x - camX;
+          const dy = y - camY;
+          const dz = z - camZ;
+          const tPoint = hypot3(dx, dy, dz);
+          if (tPoint < 1e-5) return false;
+          const inv = 1 / tPoint;
+          const dirx = dx * inv;
+          const diry = dy * inv;
+          const dirz = dz * inv;
+          const B = 2 * (camX * dirx + camY * diry + camZ * dirz);
+          const C = camX * camX + camY * camY + camZ * camZ - SPHERE_R * SPHERE_R;
+          const disc = B * B - 4 * C;
+          if (disc <= 0) return false;
+          const t0 = (-B - Math.sqrt(disc)) * 0.5;
+          return t0 > 0.012 && t0 < tPoint - 0.03;
+        }
+
+        function screenToSim2D(sx, sy) {
+          return {
+            x: (sx - viewX) / simScale,
+            y: (sy - viewY) / simScale,
+          };
+        }
+
+        function simToScreen2D(x, y, out) {
+          out.sx = viewX + x * simScale;
+          out.sy = viewY + y * simScale;
+          out.ok = true;
+          out.cz = 1;
+          return out;
+        }
+
+        const _pa = { sx: 0, sy: 0, cz: 1, ok: true };
+        const _pb = { sx: 0, sy: 0, cz: 1, ok: true };
+        const _pm = { sx: 0, sy: 0, cz: 1, ok: true };
+
+        function projectNode(n, out) {
+          if (mode === "plane") return simToScreen2D(n.x, n.y, out);
+          return project(n.x, n.y, n.z, out);
+        }
+
+        function distPointSeg(px, py, ax, ay, bx, by) {
+          const abx = bx - ax;
+          const aby = by - ay;
+          const len2 = abx * abx + aby * aby;
+          let t = 0;
+          if (len2 > 1e-8) t = clamp(((px - ax) * abx + (py - ay) * aby) / len2, 0, 1);
+          const dx = px - (ax + abx * t);
+          const dy = py - (ay + aby * t);
+          return Math.hypot(dx, dy);
+        }
+
+        function segIntersect(ax, ay, bx, by, cx, cy, dx, dy) {
+          const abx = bx - ax;
+          const aby = by - ay;
+          const cdx = dx - cx;
+          const cdy = dy - cy;
+          const den = abx * cdy - aby * cdx;
+          if (Math.abs(den) < 1e-8) return false;
+          const t = ((cx - ax) * cdy - (cy - ay) * cdx) / den;
+          const u = ((cx - ax) * aby - (cy - ay) * abx) / den;
+          return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+        }
+
+        function pickThreshold() {
+          return coarse ? 42 : 28;
+        }
+
+        function pickNode(sx, sy) {
+          const maxD = pickThreshold();
+          let best = -1;
+          let bestD = maxD;
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            if (n.pinned || n.invMass === 0) continue;
+            projectNode(n, _pm);
+            if (!_pm.ok) continue;
+            if (mode === "sphere" && pointOccluded(n.x, n.y, n.z)) continue;
+            const d = Math.hypot(_pm.sx - sx, _pm.sy - sy);
+            if (d < bestD) {
+              bestD = d;
+              best = i;
+            }
+          }
+          return best;
+        }
+
+        function pickSpring(sx, sy) {
+          const maxD = pickThreshold();
+          let best = null;
+          let bestD = maxD;
+          for (let i = 0; i < springs.length; i++) {
+            const s = springs[i];
+            if (!s.alive) continue;
+            const a = nodes[s.a];
+            const b = nodes[s.b];
+            projectNode(a, _pa);
+            projectNode(b, _pb);
+            if (!_pa.ok || !_pb.ok) continue;
+            if (mode === "sphere") {
+              if (pointOccluded(a.x, a.y, a.z) && pointOccluded(b.x, b.y, b.z)) continue;
+            }
+            const d = distPointSeg(sx, sy, _pa.sx, _pa.sy, _pb.sx, _pb.sy);
+            if (d < bestD) {
+              bestD = d;
+              best = s;
+            }
+          }
+          return best;
+        }
+
+        function rayFromScreen(sx, sy) {
+          const nx = (sx - width * 0.5) / projF;
+          const ny = -(sy - height * 0.5) / projF;
+          let dx = rightX * nx + upX * ny + fwdX;
+          let dy = rightY * nx + upY * ny + fwdY;
+          let dz = rightZ * nx + upZ * ny + fwdZ;
+          const L = hypot3(dx, dy, dz) || 1;
+          return { dx: dx / L, dy: dy / L, dz: dz / L };
+        }
+
+        function grabTargetFromPointer(sx, sy, node) {
+          if (mode === "plane") return screenToSim2D(sx, sy);
+          const ray = rayFromScreen(sx, sy);
+          const px = node.x - camX;
+          const py = node.y - camY;
+          const pz = node.z - camZ;
+          const denom = ray.dx * fwdX + ray.dy * fwdY + ray.dz * fwdZ;
+          const t =
+            Math.abs(denom) < 1e-6
+              ? hypot3(px, py, pz)
+              : (px * fwdX + py * fwdY + pz * fwdZ) / denom;
+          const tt = Math.max(0.2, t);
+          return {
+            x: camX + ray.dx * tt,
+            y: camY + ray.dy * tt,
+            z: camZ + ray.dz * tt,
+          };
+        }
+
+        function pluckSpring(s) {
+          if (!s || !s.alive) return;
+          const a = nodes[s.a];
+          const b = nodes[s.b];
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dz = b.z - a.z;
+          const L = hypot3(dx, dy, dz) || 1;
+          dx /= L;
+          dy /= L;
+          dz /= L;
+          let px, py, pz;
+          if (mode === "plane") {
+            px = -dy;
+            py = dx;
+            pz = 0;
+          } else {
+            px = dy * fwdZ - dz * fwdY;
+            py = dz * fwdX - dx * fwdZ;
+            pz = dx * fwdY - dy * fwdX;
+            const pl = hypot3(px, py, pz) || 1;
+            px /= pl;
+            py /= pl;
+            pz /= pl;
+          }
+          const imp = 0.085;
+          if (a.invMass) {
+            a.px -= px * imp;
+            a.py -= py * imp;
+            a.pz -= pz * imp;
+          }
+          if (b.invMass) {
+            b.px -= px * imp;
+            b.py -= py * imp;
+            b.pz -= pz * imp;
+          }
+          lastPluck = { node: s.a, t: time };
+          if (spider) {
+            spider.mode = "alert";
+            spider.attend = s.a;
+            spider.wait = 0.2;
+          }
+          ping(340, 0.05, 0.22);
+          setCaption("plucked");
+        }
+
+        function shortestPath(from, to) {
+          if (from === to) return [from];
+          const prev = new Int32Array(nodes.length);
+          prev.fill(-2);
+          const q = [from];
+          prev[from] = -1;
+          for (let i = 0; i < q.length; i++) {
+            const u = q[i];
+            const nbrs = adj[u];
+            if (!nbrs) continue;
+            for (let j = 0; j < nbrs.length; j++) {
+              const v = nbrs[j];
+              if (prev[v] !== -2) continue;
+              prev[v] = u;
+              if (v === to) {
+                const path = [v];
+                let x = u;
+                while (x >= 0) {
+                  path.push(x);
+                  x = prev[x];
+                }
+                path.reverse();
+                return path;
+              }
+              q.push(v);
+            }
+          }
+          return null;
+        }
+
+        function updateSpider(dt) {
+          if (!spider || !nodes.length) return;
+          spider.phase += dt * (spider.mode === "walk" ? 14 : 3);
+          if (reduced) {
+            spider.mode = "idle";
+            return;
+          }
+          if (spider.wait > 0) {
+            spider.wait -= dt;
+            return;
+          }
+          if (spider.mode === "alert") {
+            const path = shortestPath(spider.node, spider.attend);
+            if (path && path.length > 1) {
+              spider.path = path;
+              spider.dest = path[1];
+              spider.t = 0;
+              spider.mode = "walk";
+            } else {
+              spider.mode = "idle";
+              spider.wait = 1.4;
+            }
+            return;
+          }
+          if (spider.mode === "walk") {
+            const a = nodes[spider.node];
+            const b = nodes[spider.dest];
+            if (!a || !b) {
+              spider.mode = "idle";
+              return;
+            }
+            const dist = hypot3(b.x - a.x, b.y - a.y, b.z - a.z) || 0.05;
+            spider.t += (dt * 0.55) / dist;
+            if (spider.t >= 1) {
+              spider.node = spider.dest;
+              spider.t = 0;
+              const idx = spider.path.indexOf(spider.node);
+              if (idx >= 0 && idx < spider.path.length - 1) {
+                spider.dest = spider.path[idx + 1];
+              } else if (spider.repair && spider.node === spider.repair.a) {
+                restoreCut(spider.repair);
+                spider.repair = null;
+                spider.mode = "idle";
+                spider.wait = 2.5;
+              } else {
+                spider.mode = "idle";
+                spider.wait = 1.8;
+              }
+            }
+            return;
+          }
+          if (time - (lastPluck ? lastPluck.t : 0) > 7 && cutLog.length) {
+            const job = cutLog[0];
+            if (time - job.at > 10) {
+              const path = shortestPath(spider.node, job.a) || shortestPath(spider.node, job.b);
+              if (path && path.length) {
+                spider.repair = job;
+                spider.attend = path[path.length - 1];
+                spider.path = path;
+                spider.dest = path.length > 1 ? path[1] : path[0];
+                spider.t = 0;
+                spider.mode = path.length > 1 ? "walk" : "idle";
+                if (path.length <= 1) {
+                  restoreCut(job);
+                  spider.repair = null;
+                  spider.wait = 2;
+                }
+              } else {
+                cutLog.shift();
+              }
+            }
+          }
+        }
+
+        function restoreCut(job) {
+          const i = cutLog.indexOf(job);
+          if (i >= 0) cutLog.splice(i, 1);
+          springs.push({
+            a: job.a,
+            b: job.b,
+            kind: job.kind,
+            rest: job.rest * 1.04,
+            stiff: job.stiff,
+            tear: job.tear,
+            alive: true,
+          });
+          rebuildAdj();
+        }
+
+        function spiderPos() {
+          const a = nodes[spider.node];
+          if (!a) return { x: 0, y: 0, z: 0, ax: 1, ay: 0, az: 0 };
+          if (spider.mode !== "walk") {
+            return { x: a.x, y: a.y, z: a.z, ax: 1, ay: 0, az: 0 };
+          }
+          const b = nodes[spider.dest];
+          const t = spider.t;
+          return {
+            x: a.x + (b.x - a.x) * t,
+            y: a.y + (b.y - a.y) * t,
+            z: a.z + (b.z - a.z) * t,
+            ax: b.x - a.x,
+            ay: b.y - a.y,
+            az: b.z - a.z,
+          };
+        }
+
+        function collideSphere(n) {
+          if (n.pinned) return;
+          const minR = SPHERE_R + 0.028;
+          const r2 = n.x * n.x + n.y * n.y + n.z * n.z;
+          if (r2 >= minR * minR || r2 < 1e-10) return;
+          const r = Math.sqrt(r2);
+          const s = minR / r;
+          n.x *= s;
+          n.y *= s;
+          n.z *= s;
+          const vx = n.x - n.px;
+          const vy = n.y - n.py;
+          const vz = n.z - n.pz;
+          const vr = (vx * n.x + vy * n.y + vz * n.z) / minR;
+          if (vr < 0) {
+            const nx = n.x / minR;
+            const ny = n.y / minR;
+            const nz = n.z / minR;
+            n.px = n.x - (vx - vr * nx);
+            n.py = n.y - (vy - vr * ny);
+            n.pz = n.z - (vz - vr * nz);
+          }
+        }
+
+        function integrate(dt) {
+          const g = mode === "plane" ? 2.35 : 0.06;
+          const damp = reduced ? 0.92 : 0.985;
+          const dt2 = dt * dt;
+          const vmax = 1.8;
+          const wind = reduced ? 0 : Math.sin(time * 0.7) * 0.12;
+          const windz = reduced ? 0 : Math.cos(time * 0.53) * 0.08;
+          const grabbedNode = grab ? grab.node : -1;
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            if (n.pinned) {
+              n.x = n.pinX;
+              n.y = n.pinY;
+              n.z = n.pinZ;
+              n.px = n.pinX;
+              n.py = n.pinY;
+              n.pz = n.pinZ;
+              continue;
+            }
+            if (i === grabbedNode) continue;
+            let vx = (n.x - n.px) * damp;
+            let vy = (n.y - n.py) * damp;
+            let vz = (n.z - n.pz) * damp;
+            const ax = wind * (mode === "plane" ? 0.9 : 0.35);
+            const ay = mode === "plane" ? g : -g;
+            const az = mode === "sphere" ? windz : 0;
+            let v2 = vx * vx + vy * vy + vz * vz;
+            if (v2 > vmax * vmax) {
+              const s = vmax / Math.sqrt(v2);
+              vx *= s;
+              vy *= s;
+              vz *= s;
+            }
+            const nx = n.x + vx + ax * dt2;
+            const ny = n.y + vy + ay * dt2;
+            const nz = n.z + vz + az * dt2;
+            n.px = n.x;
+            n.py = n.y;
+            n.pz = n.z;
+            n.x = nx;
+            n.y = ny;
+            n.z = nz;
+            if (!Number.isFinite(n.x + n.y + n.z)) {
+              n.x = n.pinX;
+              n.y = n.pinY;
+              n.z = n.pinZ;
+              n.px = n.x;
+              n.py = n.y;
+              n.pz = n.z;
+            }
+            const lim = mode === "plane" ? 2.8 : 2.7;
+            const wr = hypot3(n.x, n.y, n.z);
+            if (wr > lim) {
+              const s = lim / wr;
+              n.x *= s;
+              n.y *= s;
+              n.z *= s;
+              n.px = n.x;
+              n.py = n.y;
+              n.pz = n.z;
+            }
+            if (mode === "sphere") {
+              collideSphere(n);
+              const r = hypot3(n.x, n.y, n.z);
+              const target = n.restR > 0.2 ? n.restR : SPHERE_R + 0.07;
+              if (r > 1e-6) {
+                const nr = r + (target - r) * 0.18;
+                const s = nr / r;
+                n.x *= s;
+                n.y *= s;
+                n.z *= s;
+              }
+            }
+          }
+        }
+
+        function constrain() {
+          const grabbedNode = grab ? grab.node : -1;
+          const maxCorr = 0.22;
+          for (let i = 0; i < springs.length; i++) {
+            const s = springs[i];
+            if (!s.alive) continue;
+            const a = nodes[s.a];
+            const b = nodes[s.b];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dz = b.z - a.z;
+            const dist = hypot3(dx, dy, dz);
+            if (dist < 1e-8) continue;
+            if (dist > s.rest * s.tear) {
+              cutSpring(s, false);
+              setCaption("snapped");
+              continue;
+            }
+            const diff = (dist - s.rest) / dist;
+            let corr = diff * s.stiff;
+            if (corr > maxCorr) corr = maxCorr;
+            else if (corr < -maxCorr) corr = -maxCorr;
+            const wA = s.a === grabbedNode || a.pinned ? 0 : a.invMass;
+            const wB = s.b === grabbedNode || b.pinned ? 0 : b.invMass;
+            const w = wA + wB;
+            if (w === 0) continue;
+            const sA = (wA / w) * corr;
+            const sB = (wB / w) * corr;
+            a.x += dx * sA;
+            a.y += dy * sA;
+            a.z += dz * sA;
+            b.x -= dx * sB;
+            b.y -= dy * sB;
+            b.z -= dz * sB;
+          }
+          if (mode === "sphere") {
+            for (let i = 0; i < nodes.length; i++) collideSphere(nodes[i]);
+            stickToShell();
+          }
+        }
+
+        function stickToShell() {
+          const grabbedNode = grab ? grab.node : -1;
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            if (n.pinned || i === grabbedNode) continue;
+            const r = hypot3(n.x, n.y, n.z);
+            const target = n.restR > 0.2 ? n.restR : SPHERE_R + 0.07;
+            if (r > 1e-6) {
+              const nr = r + (target - r) * 0.28;
+              const s = nr / r;
+              n.x *= s;
+              n.y *= s;
+              n.z *= s;
+            }
+            collideSphere(n);
+          }
+        }
+
+        function applyGrab() {
+          if (!grab) return;
+          const n = nodes[grab.node];
+          if (!n) return;
+          const t = grabTargetFromPointer(grab.sx, grab.sy, n);
+          const maxStep = 0.16;
+          let dx = t.x - n.x;
+          let dy = t.y - n.y;
+          let dz = (t.z || 0) - n.z;
+          const d = hypot3(dx, dy, dz);
+          if (d > maxStep) {
+            const s = maxStep / d;
+            dx *= s;
+            dy *= s;
+            dz *= s;
+          }
+          n.px = n.x;
+          n.py = n.y;
+          n.pz = n.z;
+          n.x += dx * 0.72;
+          n.y += dy * 0.72;
+          n.z += dz * 0.72;
+          grab.vx = n.x - grab.lx;
+          grab.vy = n.y - grab.ly;
+          grab.vz = n.z - grab.lz;
+          grab.lx = n.x;
+          grab.ly = n.y;
+          grab.lz = n.z;
+          if (mode === "sphere") collideSphere(n);
+        }
+
+        function stepPhysics(dt) {
+          const steps = reduced ? 2 : 3;
+          const h = dt / steps;
+          const iters = reduced ? 3 : 5;
+          for (let s = 0; s < steps; s++) {
+            applyGrab();
+            integrate(h);
+            for (let k = 0; k < iters; k++) constrain();
+          }
+        }
+
+        function updateParticles(dt) {
+          const g = mode === "plane" ? 1.4 : 0.4;
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.life -= dt;
+            if (p.life <= 0) {
+              particles.splice(i, 1);
+              continue;
+            }
+            p.vy += (mode === "plane" ? g : -g) * dt;
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.z += p.vz * dt;
+          }
+        }
+
+        function setCaption(text) {
+          caption.textContent = text;
+          captionTimer = 1.6;
+        }
+
+        function idleCaption() {
+          if (captionTimer > 0) return;
+          if (width < 700 || height < 520) {
+            caption.textContent = "";
+            return;
+          }
+          if (snipOn) caption.textContent = "touch a thread to snip it";
+          else if (mode === "sphere") caption.textContent = "drag silk to pull · empty-drag to orbit";
+          else caption.textContent = "drag a thread · tap to pluck · snip to cut";
+        }
+
+        function newWeb(nextMode) {
+          if (nextMode) mode = nextMode;
+          seed = (Math.random() * 0xffffffff) >>> 0;
+          rng = mulberry32(seed);
+          yaw = 0.42 + (rng() - 0.5) * 0.25;
+          pitch = 0.3;
+          camDist = 3.55;
+          if (mode === "plane") buildPlaneWeb();
+          else buildSphereWeb();
+          updateCamera();
+          btnPlane.setAttribute("aria-checked", mode === "plane" ? "true" : "false");
+          btnSphere.setAttribute("aria-checked", mode === "sphere" ? "true" : "false");
+          barHint.textContent = mode === "sphere" ? "orbit the glass · pull the silk" : "drag silk · tap to pluck";
+          setCaption(mode === "sphere" ? "a web around a glass float" : "an orb web on the plane");
+          canvas.classList.toggle("is-snip", snipOn);
+        }
+
+        function layoutView() {
+          viewX = width * 0.5;
+          viewY = height * 0.455;
+          simScale = Math.min(width, height) * 0.34;
+        }
+
+        function resize() {
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          width = Math.max(1, window.innerWidth);
+          height = Math.max(1, window.innerHeight);
+          canvas.width = Math.round(width * dpr);
+          canvas.height = Math.round(height * dpr);
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          layoutView();
+          updateCamera();
+        }
+
+        function drawTwigs() {
+          ctx.strokeStyle = "rgba(28, 20, 14, 0.92)";
+          ctx.lineCap = "round";
+          for (let i = 0; i < twigs.length; i++) {
+            const n = nodes[twigs[i]];
+            const sx = viewX + n.x * simScale;
+            const sy = viewY + n.y * simScale;
+            const ox = viewX + n.x * simScale * 1.55;
+            const oy = viewY + n.y * simScale * 1.55;
+            ctx.lineWidth = 7;
+            ctx.beginPath();
+            ctx.moveTo(ox, oy);
+            ctx.quadraticCurveTo(
+              (sx + ox) * 0.5 + n.y * 18,
+              (sy + oy) * 0.5 - n.x * 18,
+              sx,
+              sy
+            );
+            ctx.stroke();
+            ctx.lineWidth = 3.2;
+            ctx.strokeStyle = "rgba(62, 44, 28, 0.7)";
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + n.y * 16, sy - n.x * 16);
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx - n.y * 12, sy + n.x * 12);
+            ctx.stroke();
+            ctx.strokeStyle = "rgba(28, 20, 14, 0.92)";
+          }
+        }
+
+        function drawSpringPass(list, glow) {
+          if (!list.length) return;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+          const groups = [[], [], [], [], [], []];
+          for (let i = 0; i < list.length; i++) groups[list[i].kind].push(list[i]);
+          for (let k = 0; k < groups.length; k++) {
+            const g = groups[k];
+            if (!g.length) continue;
+            const w = WIDTH[k];
+            const col = SILK[k];
+            if (glow) {
+              ctx.strokeStyle = col;
+              ctx.globalAlpha = glow.alpha;
+              ctx.lineWidth = w * glow.width;
+              ctx.beginPath();
+              for (let i = 0; i < g.length; i++) {
+                const s = g[i];
+                ctx.moveTo(s.x1, s.y1);
+                ctx.lineTo(s.x2, s.y2);
+              }
+              ctx.stroke();
+            }
+            ctx.strokeStyle = col;
+            ctx.globalAlpha = glow ? glow.core : 0.9;
+            ctx.lineWidth = w * (glow && glow.scale ? glow.scale : 1);
+            ctx.beginPath();
+            for (let i = 0; i < g.length; i++) {
+              const s = g[i];
+              ctx.moveTo(s.x1, s.y1);
+              ctx.lineTo(s.x2, s.y2);
+            }
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        function hugPoint(x, y, z) {
+          const minR = SPHERE_R + 0.034;
+          const r = hypot3(x, y, z);
+          if (r < minR && r > 1e-8) {
+            const s = minR / r;
+            return { x: x * s, y: y * s, z: z * s };
+          }
+          return { x: x, y: y, z: z };
+        }
+
+        function collectDrawnSprings() {
+          const front = [];
+          const back = [];
+          const q = { sx: 0, sy: 0, cz: 1, ok: true };
+          for (let i = 0; i < springs.length; i++) {
+            const s = springs[i];
+            if (!s.alive) continue;
+            const a = nodes[s.a];
+            const b = nodes[s.b];
+            if (mode !== "sphere") {
+              projectNode(a, _pa);
+              projectNode(b, _pb);
+              if (!_pa.ok || !_pb.ok) continue;
+              front.push({
+                kind: s.kind,
+                x1: _pa.sx,
+                y1: _pa.sy,
+                x2: _pb.sx,
+                y2: _pb.sy,
+              });
+              continue;
+            }
+            const dist = hypot3(b.x - a.x, b.y - a.y, b.z - a.z);
+            const parts = clamp(Math.ceil(dist / 0.16), 1, 7);
+            let prev = null;
+            let prevOk = false;
+            for (let p = 0; p <= parts; p++) {
+              const t = p / parts;
+              const h = hugPoint(
+                a.x + (b.x - a.x) * t,
+                a.y + (b.y - a.y) * t,
+                a.z + (b.z - a.z) * t
+              );
+              project(h.x, h.y, h.z, q);
+              const ok = q.ok;
+              const sx = q.sx;
+              const sy = q.sy;
+              const cz = q.cz;
+              if (prev && prevOk && ok) {
+                const mx = (prev.x + h.x) * 0.5;
+                const my = (prev.y + h.y) * 0.5;
+                const mz = (prev.z + h.z) * 0.5;
+                const item = {
+                  kind: s.kind,
+                  x1: prev.sx,
+                  y1: prev.sy,
+                  x2: sx,
+                  y2: sy,
+                };
+                if (pointOccluded(mx, my, mz)) back.push(item);
+                else front.push(item);
+              }
+              prev = { x: h.x, y: h.y, z: h.z, sx: sx, sy: sy, cz: cz };
+              prevOk = ok;
+            }
+          }
+          return { front: front, back: back };
+        }
+
+        function drawDew(list) {
+          for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i];
+            if (!n.dew) continue;
+            projectNode(n, _pm);
+            if (!_pm.ok) continue;
+            if (mode === "sphere" && pointOccluded(n.x, n.y, n.z)) continue;
+            const r = mode === "sphere" ? clamp(3.4 * (projF / (_pm.cz * 220)), 1.4, 3.6) : 3.1;
+            ctx.beginPath();
+            ctx.fillStyle = "rgba(255, 250, 235, 0.78)";
+            ctx.arc(_pm.sx, _pm.sy, r, 0, TAU);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+            ctx.arc(_pm.sx - r * 0.28, _pm.sy - r * 0.32, r * 0.32, 0, TAU);
+            ctx.fill();
+          }
+        }
+
+        function drawSpider() {
+          if (!spider) return;
+          const p = spiderPos();
+          if (mode === "sphere" && pointOccluded(p.x, p.y, p.z)) {
+            project(p.x, p.y, p.z, _pm);
+            if (_pm.ok) {
+              ctx.globalAlpha = 0.18;
+            } else return;
+          } else {
+            projectNode({ x: p.x, y: p.y, z: p.z }, _pm);
+            ctx.globalAlpha = 1;
+          }
+          if (!_pm.ok) {
+            ctx.globalAlpha = 1;
+            return;
+          }
+          const sc =
+            mode === "sphere" ? clamp(16 * (projF / (_pm.cz * 210)), 8, 18) : 15;
+          const ang = Math.atan2(
+            mode === "plane" ? p.ay : 0,
+            mode === "plane" ? p.ax : 1
+          );
+          let screenAng = ang;
+          if (mode === "plane") {
+            screenAng = Math.atan2(p.ay, p.ax);
+          } else {
+            const q = { sx: 0, sy: 0, cz: 1, ok: true };
+            project(p.x + p.ax, p.y + p.ay, p.z + p.az, q);
+            if (q.ok) screenAng = Math.atan2(q.sy - _pm.sy, q.sx - _pm.sx);
+          }
+          ctx.save();
+          ctx.translate(_pm.sx, _pm.sy);
+          ctx.rotate(screenAng);
+          const crouch = spider.mode === "alert" ? 0.82 : 1;
+          ctx.fillStyle = "#2a1c12";
+          ctx.beginPath();
+          ctx.ellipse(-sc * 0.35, 0, sc * 0.55, sc * 0.38 * crouch, 0, 0, TAU);
+          ctx.fill();
+          ctx.fillStyle = "#6a3a1e";
+          ctx.beginPath();
+          ctx.ellipse(sc * 0.42, 0, sc * 0.42, sc * 0.32 * crouch, 0, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = "#1a120c";
+          ctx.lineWidth = 1.15;
+          ctx.lineCap = "round";
+          const walk = Math.sin(spider.phase);
+          for (let i = 0; i < 4; i++) {
+            const side = i < 2 ? 1 : -1;
+            const k = i % 2;
+            const wlk = walk * (k ? 1 : -1) * 0.35;
+            const bx = -sc * 0.1 + k * sc * 0.35;
+            const by = side * sc * 0.12;
+            const mx = bx + sc * 0.15;
+            const my = side * (sc * 0.85 + wlk * sc * 0.25);
+            const ex = bx + sc * 0.7;
+            const ey = side * (sc * 0.55 - wlk * sc * 0.2);
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.quadraticCurveTo(mx, my, ex, ey);
+            ctx.stroke();
+          }
+          ctx.fillStyle = "#d7c4a0";
+          ctx.beginPath();
+          ctx.arc(sc * 0.62, -sc * 0.1, sc * 0.08, 0, TAU);
+          ctx.arc(sc * 0.62, sc * 0.1, sc * 0.08, 0, TAU);
+          ctx.fill();
+          ctx.restore();
+          ctx.globalAlpha = 1;
+        }
+
+        function drawParticles() {
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            projectNode(p, _pm);
+            if (!_pm.ok) continue;
+            if (mode === "sphere" && pointOccluded(p.x, p.y, p.z)) continue;
+            ctx.globalAlpha = clamp(p.life, 0, 1) * 0.8;
+            ctx.fillStyle = "#f4ead6";
+            ctx.beginPath();
+            ctx.arc(_pm.sx, _pm.sy, 1.6, 0, TAU);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        function drawSphereBody() {
+          project(0, 0, 0, _pm);
+          if (!_pm.ok) return;
+          const limbCenterK = (SPHERE_R * SPHERE_R) / camDist;
+          const limbR = SPHERE_R * Math.sqrt(Math.max(0, 1 - (SPHERE_R * SPHERE_R) / (camDist * camDist)));
+          const lcx = (camX / camDist) * limbCenterK;
+          const lcy = (camY / camDist) * limbCenterK;
+          const lcz = (camZ / camDist) * limbCenterK;
+          const limbPt = {
+            x: lcx + rightX * limbR,
+            y: lcy + rightY * limbR,
+            z: lcz + rightZ * limbR,
+          };
+          project(lcx, lcy, lcz, _pa);
+          project(limbPt.x, limbPt.y, limbPt.z, _pb);
+          if (!_pa.ok || !_pb.ok) return;
+          const rad = Math.hypot(_pb.sx - _pa.sx, _pb.sy - _pa.sy);
+          const g = ctx.createRadialGradient(
+            _pa.sx - rad * 0.28,
+            _pa.sy - rad * 0.34,
+            rad * 0.08,
+            _pa.sx,
+            _pa.sy,
+            rad
+          );
+          g.addColorStop(0, "rgba(214, 232, 222, 0.42)");
+          g.addColorStop(0.38, "rgba(92, 128, 112, 0.33)");
+          g.addColorStop(0.72, "rgba(36, 58, 50, 0.5)");
+          g.addColorStop(1, "rgba(210, 228, 218, 0.55)");
+          ctx.beginPath();
+          ctx.fillStyle = g;
+          ctx.arc(_pa.sx, _pa.sy, rad, 0, TAU);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.strokeStyle = "rgba(236, 246, 240, 0.42)";
+          ctx.lineWidth = 1.6;
+          ctx.arc(_pa.sx, _pa.sy, rad - 0.6, 0, TAU);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
+          ctx.ellipse(_pa.sx - rad * 0.28, _pa.sy - rad * 0.38, rad * 0.22, rad * 0.12, -0.5, 0, TAU);
+          ctx.fill();
+
+          for (let i = 0; i < nubs.length; i++) {
+            const n = nodes[nubs[i]];
+            if (pointOccluded(n.x, n.y, n.z)) continue;
+            project(n.x, n.y, n.z, _pm);
+            if (!_pm.ok) continue;
+            const r = clamp(4.5 * (projF / (_pm.cz * 200)), 2.2, 6);
+            ctx.beginPath();
+            ctx.fillStyle = "#3a2a18";
+            ctx.arc(_pm.sx, _pm.sy, r, 0, TAU);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.fillStyle = "rgba(120, 88, 48, 0.8)";
+            ctx.arc(_pm.sx - r * 0.2, _pm.sy - r * 0.22, r * 0.45, 0, TAU);
+            ctx.fill();
+          }
+        }
+
+        function drawStars() {
+          ctx.fillStyle = "#dce7e0";
+          for (let i = 0; i < stars.length; i++) {
+            const s = stars[i];
+            const z = s.x * fwdX + s.y * fwdY + s.z * fwdZ;
+            if (z < 0.15) continue;
+            const x = s.x * rightX + s.y * rightY + s.z * rightZ;
+            const y = s.x * upX + s.y * upY + s.z * upZ;
+            const sx = width * 0.5 + x * width * 0.48;
+            const sy = height * 0.5 - y * width * 0.48;
+            ctx.globalAlpha = 0.25 + s.b * 0.55;
+            ctx.fillRect(sx, sy, s.s, s.s);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        function drawPlaneBackground() {
+          const g = ctx.createRadialGradient(
+            width * 0.5,
+            height * 0.42,
+            20,
+            width * 0.5,
+            height * 0.5,
+            Math.max(width, height) * 0.72
+          );
+          g.addColorStop(0, "#243028");
+          g.addColorStop(0.45, "#141c18");
+          g.addColorStop(1, "#080c0a");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, width, height);
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(236, 228, 200, 0.1)";
+          ctx.arc(width * 0.82, height * 0.16, Math.min(width, height) * 0.08, 0, TAU);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.fillStyle = "rgba(255, 250, 230, 0.16)";
+          ctx.arc(width * 0.82, height * 0.16, Math.min(width, height) * 0.05, 0, TAU);
+          ctx.fill();
+        }
+
+        function drawSphereBackground() {
+          const g = ctx.createRadialGradient(
+            width * 0.5,
+            height * 0.45,
+            10,
+            width * 0.5,
+            height * 0.5,
+            Math.max(width, height) * 0.7
+          );
+          g.addColorStop(0, "#15201c");
+          g.addColorStop(1, "#070a0c");
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, width, height);
+          drawStars();
+        }
+
+        function render() {
+          if (mode === "plane") drawPlaneBackground();
+          else drawSphereBackground();
+
+          const drawn = collectDrawnSprings();
+          if (mode === "sphere") {
+            drawSpringPass(drawn.back, { alpha: 0.08, width: 2.2, core: 0.2, scale: 0.72 });
+            drawSphereBody();
+            drawSpringPass(drawn.front, { alpha: 0.16, width: 3.6, core: 0.88, scale: 1 });
+          } else {
+            drawTwigs();
+            drawSpringPass(drawn.front, { alpha: 0.14, width: 3.8, core: 0.9, scale: 1 });
+          }
+          drawDew();
+          drawParticles();
+          drawSpider();
+
+          if (grab) {
+            const n = nodes[grab.node];
+            if (n) {
+              projectNode(n, _pm);
+              if (_pm.ok) {
+                ctx.beginPath();
+                ctx.strokeStyle = "rgba(243, 234, 214, 0.35)";
+                ctx.lineWidth = 1.2;
+                ctx.arc(_pm.sx, _pm.sy, 11, 0, TAU);
+                ctx.stroke();
+              }
+            }
+          }
+        }
+
+        function loop(ts) {
+          if (!lastTs) lastTs = ts;
+          let dt = (ts - lastTs) / 1000;
+          lastTs = ts;
+          if (dt > 0.05) dt = 0.05;
+          if (dt < 0) dt = 0;
+          time += dt;
+          if (captionTimer > 0) captionTimer -= dt;
+          else idleCaption();
+          if (mode === "sphere") updateCamera();
+          stepPhysics(dt);
+          updateSpider(dt);
+          updateParticles(dt);
+          render();
+          requestAnimationFrame(loop);
+        }
+
+        function endGrab(pluckIfTap, pointer) {
+          if (!grab) return;
+          const n = nodes[grab.node];
+          const dt = pointer ? pointer.t0 : 0;
+          const moved = pointer ? Math.hypot(pointer.x - pointer.x0, pointer.y - pointer.y0) : 20;
+          const age = pointer ? performance.now() - dt : 999;
+          if (pluckIfTap && age < 220 && moved < 12) {
+            const s = pickSpring(pointer.x, pointer.y) || nearestSpringOf(grab.node);
+            if (s) pluckSpring(s);
+          } else if (n) {
+            n.px = n.x - (grab.vx || 0) * 0.9;
+            n.py = n.y - (grab.vy || 0) * 0.9;
+            n.pz = n.z - (grab.vz || 0) * 0.9;
+          }
+          grab = null;
+          canvas.classList.remove("is-pulling");
+        }
+
+        function nearestSpringOf(idx) {
+          for (let i = 0; i < springs.length; i++) {
+            const s = springs[i];
+            if (s.alive && (s.a === idx || s.b === idx)) return s;
+          }
+          return null;
+        }
+
+        function startOrbit(id, x, y) {
+          orbit = { id: id, x: x, y: y };
+        }
+
+        function onPointerDown(e) {
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          e.preventDefault();
+          ensureAudio();
+          if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+          canvas.setPointerCapture(e.pointerId);
+          const p = {
+            id: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            x0: e.clientX,
+            y0: e.clientY,
+            t0: performance.now(),
+            px: e.clientX,
+            py: e.clientY,
+          };
+          pointers.set(e.pointerId, p);
+
+          if (mode === "sphere" && pointers.size >= 2) {
+            endGrab(false, null);
+            orbit = null;
+            slash = null;
+            const pts = Array.from(pointers.values());
+            const a = pts[0];
+            const b = pts[1];
+            pinch = {
+              d: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+              mx: (a.x + b.x) * 0.5,
+              my: (a.y + b.y) * 0.5,
+              dist: camDist,
+              yaw: yaw,
+              pitch: pitch,
+            };
+            return;
+          }
+
+          if (snipOn) {
+            const hit = pickSpring(p.x, p.y);
+            if (hit) {
+              cutSpring(hit, false);
+              setCaption("snipped");
+              slash = { id: p.id, x: p.x, y: p.y, snip: true };
+            } else if (mode === "sphere") {
+              startOrbit(p.id, p.x, p.y);
+            }
+            return;
+          }
+
+          let idx = pickNode(p.x, p.y);
+          if (idx < 0) {
+            const hit = pickSpring(p.x, p.y);
+            if (hit) {
+              const aFree = !nodes[hit.a].pinned && nodes[hit.a].invMass;
+              const bFree = !nodes[hit.b].pinned && nodes[hit.b].invMass;
+              idx = aFree ? hit.a : bFree ? hit.b : -1;
+              if (aFree && bFree) {
+                projectNode(nodes[hit.a], _pa);
+                projectNode(nodes[hit.b], _pb);
+                const dA = Math.hypot(_pa.sx - p.x, _pa.sy - p.y);
+                const dB = Math.hypot(_pb.sx - p.x, _pb.sy - p.y);
+                idx = dA < dB ? hit.a : hit.b;
+              }
+            }
+          }
+
+          if (idx >= 0) {
+            const n = nodes[idx];
+            grab = {
+              node: idx,
+              id: p.id,
+              sx: p.x,
+              sy: p.y,
+              lx: n.x,
+              ly: n.y,
+              lz: n.z,
+              vx: 0,
+              vy: 0,
+              vz: 0,
+            };
+            canvas.classList.add("is-pulling");
+            return;
+          }
+
+          if (mode === "sphere") startOrbit(p.id, p.x, p.y);
+          else slash = { id: p.id, x: p.x, y: p.y, snip: false };
+        }
+
+        function onPointerMove(e) {
+          const p = pointers.get(e.pointerId);
+          if (!p) return;
+          e.preventDefault();
+          p.px = p.x;
+          p.py = p.y;
+          p.x = e.clientX;
+          p.y = e.clientY;
+
+          if (pinch && pointers.size >= 2) {
+            const pts = Array.from(pointers.values());
+            const a = pts[0];
+            const b = pts[1];
+            const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+            const mx = (a.x + b.x) * 0.5;
+            const my = (a.y + b.y) * 0.5;
+            camDist = clamp(pinch.dist * (pinch.d / d), 2.35, 5.8);
+            yaw = pinch.yaw - ((mx - pinch.mx) * 0.007);
+            pitch = clamp(pinch.pitch + (my - pinch.my) * 0.0055, -1.15, 1.15);
+            updateCamera();
+            return;
+          }
+
+          if (grab && e.pointerId === grab.id) {
+            grab.sx = p.x;
+            grab.sy = p.y;
+            return;
+          }
+
+          if (orbit && e.pointerId === orbit.id && !grab && !pinch) {
+            yaw -= (p.x - p.px) * 0.007;
+            pitch = clamp(pitch + (p.y - p.py) * 0.0055, -1.15, 1.15);
+            updateCamera();
+            return;
+          }
+
+          if (slash && e.pointerId === slash.id) {
+            const speed = Math.hypot(p.x - p.px, p.y - p.py);
+            const allow = slash.snip || speed > 7.5;
+            if (allow) {
+              for (let i = 0; i < springs.length; i++) {
+                const s = springs[i];
+                if (!s.alive) continue;
+                projectNode(nodes[s.a], _pa);
+                projectNode(nodes[s.b], _pb);
+                if (!_pa.ok || !_pb.ok) continue;
+                if (mode === "sphere" && pointOccluded((nodes[s.a].x + nodes[s.b].x) * 0.5, (nodes[s.a].y + nodes[s.b].y) * 0.5, (nodes[s.a].z + nodes[s.b].z) * 0.5))
+                  continue;
+                if (segIntersect(slash.x, slash.y, p.x, p.y, _pa.sx, _pa.sy, _pb.sx, _pb.sy) || distPointSeg(p.x, p.y, _pa.sx, _pa.sy, _pb.sx, _pb.sy) < 6) {
+                  if (time - lastCutAt > 0.012) {
+                    cutSpring(s, false);
+                    lastCutAt = time;
+                    setCaption("snipped");
+                  }
+                }
+              }
+            }
+            slash.x = p.x;
+            slash.y = p.y;
+          }
+        }
+
+        function onPointerUp(e) {
+          const p = pointers.get(e.pointerId);
+          pointers.delete(e.pointerId);
+          try {
+            canvas.releasePointerCapture(e.pointerId);
+          } catch (err) {}
+
+          if (pinch && pointers.size < 2) pinch = null;
+
+          if (grab && e.pointerId === grab.id) {
+            const isTap = p && performance.now() - p.t0 < 220 && Math.hypot(p.x - p.x0, p.y - p.y0) < 14;
+            if (snipOn && isTap) {
+              const hit = pickSpring(p.x, p.y);
+              if (hit) cutSpring(hit, false);
+              grab = null;
+              canvas.classList.remove("is-pulling");
+            } else {
+              endGrab(true, p);
+            }
+          }
+          if (orbit && e.pointerId === orbit.id) orbit = null;
+          if (slash && e.pointerId === slash.id) slash = null;
+        }
+
+        function onWheel(e) {
+          if (mode !== "sphere") return;
+          e.preventDefault();
+          const dir = e.deltaY > 0 ? 1.08 : 0.92;
+          camDist = clamp(camDist * dir, 2.35, 5.8);
+          updateCamera();
+        }
+
+        function onDblClick(e) {
+          const hit = pickSpring(e.clientX, e.clientY);
+          if (hit) {
+            cutSpring(hit, false);
+            setCaption("snipped");
+          }
+        }
+
+        canvas.addEventListener("pointerdown", onPointerDown, { passive: false });
+        canvas.addEventListener("pointermove", onPointerMove, { passive: false });
+        canvas.addEventListener("pointerup", onPointerUp);
+        canvas.addEventListener("pointercancel", onPointerUp);
+        canvas.addEventListener("wheel", onWheel, { passive: false });
+        canvas.addEventListener("dblclick", onDblClick);
+        canvas.addEventListener(
+          "touchstart",
+          function (e) {
+            e.preventDefault();
+          },
+          { passive: false }
+        );
+        canvas.addEventListener(
+          "touchmove",
+          function (e) {
+            e.preventDefault();
+          },
+          { passive: false }
+        );
+        document.addEventListener(
+          "gesturestart",
+          function (e) {
+            e.preventDefault();
+          },
+          { passive: false }
+        );
+        document.addEventListener(
+          "gesturechange",
+          function (e) {
+            e.preventDefault();
+          },
+          { passive: false }
+        );
+
+        btnPlane.addEventListener("click", function () {
+          if (mode !== "plane") newWeb("plane");
+        });
+        btnSphere.addEventListener("click", function () {
+          if (mode !== "sphere") newWeb("sphere");
+        });
+        btnSnip.addEventListener("click", function () {
+          snipOn = !snipOn;
+          btnSnip.setAttribute("aria-pressed", snipOn ? "true" : "false");
+          canvas.classList.toggle("is-snip", snipOn);
+          captionTimer = 0;
+          idleCaption();
+        });
+        btnNew.addEventListener("click", function () {
+          newWeb(mode);
+        });
+
+        document.addEventListener("keydown", function (e) {
+          if (e.key === "1") newWeb("plane");
+          else if (e.key === "2") newWeb("sphere");
+          else if (e.key === "r" || e.key === "R") newWeb(mode);
+          else if (e.key === "x" || e.key === "X" || e.key === "c" || e.key === "C") {
+            snipOn = !snipOn;
+            btnSnip.setAttribute("aria-pressed", snipOn ? "true" : "false");
+            canvas.classList.toggle("is-snip", snipOn);
+            captionTimer = 0;
+            idleCaption();
+          }
+        });
+
+        document.addEventListener("visibilitychange", function () {
+          lastTs = 0;
+        });
+        window.addEventListener("resize", resize);
+        window.addEventListener("orientationchange", function () {
+          setTimeout(resize, 80);
+        });
+
+        for (let i = 0; i < 70; i++) {
+          const t = rng() * TAU;
+          const u = rng() * 2 - 1;
+          const r = Math.sqrt(Math.max(0, 1 - u * u));
+          stars.push({
+            x: r * Math.cos(t),
+            y: u,
+            z: r * Math.sin(t),
+            b: 0.3 + rng() * 0.7,
+            s: rng() < 0.2 ? 2 : 1,
+          });
+        }
+
+        resize();
+        newWeb("plane");
+        requestAnimationFrame(loop);
+      })();
+    </script>
+  </body>
+</html>
