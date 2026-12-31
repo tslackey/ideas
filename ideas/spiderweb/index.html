@@ -543,11 +543,15 @@
           clearWorld();
           nubs = [];
 
-          const meridians = coarse ? 10 : 12;
-          const rings = coarse ? 16 : 18;
+          const compact = coarse || Math.min(width, height) < 560;
+          const meridians = compact ? 12 : 16;
+          const rings = compact ? 18 : 22;
           const lift = 0.055;
           const theta0 = 0.16;
           const theta1 = Math.PI - 0.16;
+          const ringMin = 0.32;
+          const extraMin = compact ? 0.46 : 0.4;
+          const diagMin = 0.36;
 
           const cp = Math.cos(pitch);
           const hubDir = normalizeObj({
@@ -563,6 +567,21 @@
           addSurfaceNub(hp.x, hp.y, hp.z);
           addSurfaceNub(southP.x, southP.y, southP.z);
 
+          const linked = new Set();
+          function link(a, b, kind) {
+            if (a == null || b == null || a < 0 || b < 0 || a === b) return;
+            const lo = a < b ? a : b;
+            const hi = a < b ? b : a;
+            const key = lo + ":" + hi;
+            if (linked.has(key)) return;
+            linked.add(key);
+            addSpring(a, b, kind, 1);
+          }
+
+          function thetaAt(k) {
+            return theta0 + (k / (rings - 1)) * (theta1 - theta0);
+          }
+
           const phi0 = rng() * 0.4;
           const grid = [];
           for (let m = 0; m < meridians; m++) {
@@ -570,25 +589,73 @@
             const phi = phi0 + (m / meridians) * TAU;
             for (let k = 0; k < rings; k++) {
               const t = k / (rings - 1);
-              const theta = theta0 + t * (theta1 - theta0);
-              const p = geodesicPoint(hubDir, phi, theta, lift);
+              const p = geodesicPoint(hubDir, phi, thetaAt(k), lift);
               const mid = t > 0.18 && t < 0.82;
-              const dew = mid && rng() < 0.11;
+              const dew = mid && rng() < 0.1;
               grid[m][k] = addNode(p.x, p.y, p.z, { mass: dew ? 1.3 : 0.85, dew: dew });
-              if (k === 0) addSpring(hub, grid[m][0], KIND.radial, 1);
-              else addSpring(grid[m][k - 1], grid[m][k], KIND.radial, 1);
+              if (k === 0) link(hub, grid[m][0], KIND.radial);
+              else link(grid[m][k - 1], grid[m][k], KIND.radial);
             }
-            addSpring(grid[m][rings - 1], south, KIND.radial, 1);
+            link(grid[m][rings - 1], south, KIND.radial);
+          }
+
+          const extra = [];
+          for (let m = 0; m < meridians; m++) {
+            extra[m] = [];
+            const phi = phi0 + ((m + 0.5) / meridians) * TAU;
+            let prev = -1;
+            for (let k = 0; k < rings; k++) {
+              const ringR = Math.sin(thetaAt(k));
+              if (ringR < extraMin) {
+                extra[m][k] = -1;
+                prev = -1;
+                continue;
+              }
+              const t = k / (rings - 1);
+              const p = geodesicPoint(hubDir, phi, thetaAt(k), lift);
+              const dew = t > 0.22 && t < 0.78 && rng() < 0.08;
+              extra[m][k] = addNode(p.x, p.y, p.z, { mass: dew ? 1.25 : 0.8, dew: dew });
+              if (prev >= 0) link(prev, extra[m][k], KIND.radial);
+              prev = extra[m][k];
+            }
           }
 
           for (let k = 0; k < rings; k++) {
-            const t = k / (rings - 1);
-            const theta = theta0 + t * (theta1 - theta0);
-            const ringR = Math.sin(theta);
-            if (ringR < 0.34) continue;
-            const kind = ringR < 0.52 ? KIND.aux : KIND.spiral;
+            const ringR = Math.sin(thetaAt(k));
+            if (ringR < ringMin) continue;
+            const kind = ringR < 0.5 ? KIND.aux : KIND.spiral;
             for (let m = 0; m < meridians; m++) {
-              addSpring(grid[m][k], grid[(m + 1) % meridians][k], kind, 1);
+              const mid = extra[m][k];
+              if (mid >= 0) {
+                link(grid[m][k], mid, kind);
+                link(mid, grid[(m + 1) % meridians][k], kind);
+              } else {
+                link(grid[m][k], grid[(m + 1) % meridians][k], kind);
+              }
+            }
+          }
+
+          for (let k = 0; k < rings - 1; k++) {
+            if (Math.min(Math.sin(thetaAt(k)), Math.sin(thetaAt(k + 1))) < diagMin) continue;
+            for (let m = 0; m < meridians; m++) {
+              const n1 = (m + 1) % meridians;
+              link(grid[m][k], grid[n1][k + 1], KIND.spiral);
+              if (!compact || k % 2 === 0) {
+                link(grid[n1][k], grid[m][k + 1], KIND.aux);
+              }
+            }
+          }
+
+          for (let k = 0; k < rings - 1; k++) {
+            if (Math.min(Math.sin(thetaAt(k)), Math.sin(thetaAt(k + 1))) < extraMin) continue;
+            for (let m = 0; m < meridians; m++) {
+              const a = extra[m][k];
+              const bFwd = extra[(m + 1) % meridians][k + 1];
+              if (a >= 0 && bFwd >= 0) link(a, bFwd, KIND.spiral);
+              if (!compact) {
+                const bBack = extra[(m + meridians - 1) % meridians][k + 1];
+                if (a >= 0 && bBack >= 0 && k % 2 === 0) link(a, bBack, KIND.aux);
+              }
             }
           }
 
@@ -1249,9 +1316,10 @@
         }
 
         function stepPhysics(dt) {
+          const dense = mode === "sphere" && springs.length > 800;
           const steps = reduced ? 2 : 3;
           const h = dt / steps;
-          const iters = reduced ? 3 : 5;
+          const iters = reduced ? 3 : dense ? 4 : 5;
           for (let s = 0; s < steps; s++) {
             applyGrab();
             integrate(h);
