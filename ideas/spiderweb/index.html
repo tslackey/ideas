@@ -10,7 +10,7 @@
     <title>Spiderweb · ideas</title>
     <meta
       name="description"
-      content="Pull, pluck and snip an orb web on a flat plane, or a true 3D web wrapped around a glass sphere."
+      content="Pull, pluck and snip an orb web. The same probabilistic spider algorithm runs in 2D or in free 3D space."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -217,9 +217,9 @@
     <canvas id="web" aria-label="Spiderweb simulation"></canvas>
     <p class="caption" id="caption">drag a thread · tap to pluck · snip to cut</p>
     <div class="dock">
-      <div class="seg" role="radiogroup" aria-label="Web shape">
-        <button type="button" role="radio" id="mode-plane" aria-checked="true">Plane</button>
-        <button type="button" role="radio" id="mode-sphere" aria-checked="false">Sphere</button>
+      <div class="seg" role="radiogroup" aria-label="Web dimension">
+        <button type="button" role="radio" id="mode-plane" aria-checked="true">2D</button>
+        <button type="button" role="radio" id="mode-sphere" aria-checked="false">3D</button>
       </div>
       <div class="tools">
         <button type="button" id="snip" aria-pressed="false">Snip</button>
@@ -258,7 +258,7 @@
           coarse = e.matches;
         });
 
-        let mode = "plane";
+        let mode = "2d";
         let snipOn = false;
         let width = 1;
         let height = 1;
@@ -308,6 +308,7 @@
         let lastTs = 0;
         let audioCtx = null;
         let captionTimer = 0;
+        let weave = { active: false, order: [], i: 0, acc: 0, rate: 28 };
 
         function mulberry32(a) {
           return function () {
@@ -426,13 +427,11 @@
             taut != null
               ? taut
               : kind === KIND.spiral
-                ? mode === "sphere"
-                  ? 0.985
+                ? mode === "3d"
+                  ? 0.99
                   : 1.02
                 : kind === KIND.aux
-                  ? mode === "sphere"
-                    ? 0.97
-                    : 1.0
+                  ? 1.0
                   : 0.97;
           springs.push({
             a: a,
@@ -466,210 +465,311 @@
           cutLog = [];
           grab = null;
           lastPluck = null;
+          weave.active = false;
+          weave.order = [];
+          weave.i = 0;
           canvas.classList.remove("is-pulling");
         }
 
-        function buildPlaneWeb() {
-          clearWorld();
-          const radials = 12;
-          const rings = coarse ? 14 : 17;
-          const angles = [];
-          const rimR = [];
-          for (let i = 0; i < radials; i++) {
-            const a = (i / radials) * TAU + (rng() - 0.5) * 0.14;
-            angles.push(a);
-            rimR.push(1.0 * (1 + 0.11 * Math.sin(2.1 * a + seed) + (rng() - 0.5) * 0.07));
+        function isCompact() {
+          return coarse || Math.min(width, height) < 560;
+        }
+
+        function is3D() {
+          return mode === "3d";
+        }
+
+        function tourOrder(dirs) {
+          const n = dirs.length;
+          if (n <= 1) return [0];
+          if (!is3D()) {
+            const idx = [];
+            for (let i = 0; i < n; i++) idx.push(i);
+            idx.sort(function (a, b) {
+              return Math.atan2(dirs[a].y, dirs[a].x) - Math.atan2(dirs[b].y, dirs[b].x);
+            });
+            return idx;
           }
-          hub = addNode((rng() - 0.5) * 0.04, (rng() - 0.5) * 0.04, 0, { mass: 1.35 });
-          const grid = [];
-          for (let i = 0; i < radials; i++) {
-            grid[i] = [];
-            const ca = Math.cos(angles[i]);
-            const sa = Math.sin(angles[i]);
-            for (let k = 0; k < rings; k++) {
-              const t = (k + 1) / rings;
-              const r = rimR[i] * (0.055 + 0.945 * Math.pow(t, 0.9));
-              const j = 1 + (rng() - 0.5) * 0.03;
-              const dew = k > rings * 0.45 && rng() < 0.16;
-              grid[i][k] = addNode(ca * r * j, sa * r * j, 0, {
-                mass: dew ? 1.55 : 0.9,
-                dew: dew,
-              });
-              if (k === 0) addSpring(hub, grid[i][0], KIND.radial, 0.97);
-              else addSpring(grid[i][k - 1], grid[i][k], KIND.radial, 0.975);
+          const used = new Array(n);
+          for (let i = 0; i < n; i++) used[i] = false;
+          let cur = 0;
+          let bestY = dirs[0].y;
+          for (let i = 1; i < n; i++) {
+            if (dirs[i].y > bestY) {
+              bestY = dirs[i].y;
+              cur = i;
             }
-            const twR = rimR[i] * (1.2 + rng() * 0.06);
-            const tw = addNode(ca * twR, sa * twR, 0, { pinned: true });
-            twigs.push(tw);
-            addSpring(grid[i][rings - 1], tw, KIND.moor, 0.94);
           }
-          for (let i = 0; i < radials; i++) {
-            const j = (i + 1) % radials;
-            addSpring(grid[i][rings - 1], grid[j][rings - 1], KIND.frame, 0.98);
-            addSpring(twigs[i], twigs[j], KIND.frame, 0.99);
+          const order = [cur];
+          used[cur] = true;
+          for (let k = 1; k < n; k++) {
+            const last = dirs[order[k - 1]];
+            let best = -1;
+            let bestD = -2;
+            for (let i = 0; i < n; i++) {
+              if (used[i]) continue;
+              const d = last.x * dirs[i].x + last.y * dirs[i].y + last.z * dirs[i].z;
+              if (d > bestD) {
+                bestD = d;
+                best = i;
+              }
+            }
+            used[best] = true;
+            order.push(best);
           }
-          const inner = 2;
-          for (let k = inner; k < rings; k++) {
-            const kind = k < inner + 3 ? KIND.aux : KIND.spiral;
-            for (let i = 0; i < radials; i++) {
-              const j = (i + 1) % radials;
-              if (i === radials - 1 && k < rings - 1) {
-                addSpring(grid[i][k], grid[0][k + 1], kind, kind === KIND.spiral ? 1.03 : 1.0);
-              } else {
-                addSpring(grid[i][k], grid[j][k], kind, kind === KIND.spiral ? 1.03 : 1.0);
+          return order;
+        }
+
+        function nearestPairs(ids, kEach) {
+          const seen = new Set();
+          const pairs = [];
+          for (let i = 0; i < ids.length; i++) {
+            const a = nodes[ids[i]];
+            const dist = [];
+            for (let j = 0; j < ids.length; j++) {
+              if (i === j) continue;
+              const b = nodes[ids[j]];
+              dist.push({ j: j, d: hypot3(b.x - a.x, b.y - a.y, b.z - a.z) });
+            }
+            dist.sort(function (p, q) {
+              return p.d - q.d;
+            });
+            const take = Math.min(kEach, dist.length);
+            for (let t = 0; t < take; t++) {
+              const lo = Math.min(i, dist[t].j);
+              const hi = Math.max(i, dist[t].j);
+              const key = lo + ":" + hi;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              pairs.push([ids[lo], ids[hi]]);
+            }
+          }
+          return pairs;
+        }
+
+        function farthestPair(ids) {
+          let bestA = 0;
+          let bestB = 1;
+          let bestD = -1;
+          for (let i = 0; i < ids.length; i++) {
+            const a = nodes[ids[i]];
+            for (let j = i + 1; j < ids.length; j++) {
+              const b = nodes[ids[j]];
+              const d = hypot3(b.x - a.x, b.y - a.y, b.z - a.z);
+              if (d > bestD) {
+                bestD = d;
+                bestA = i;
+                bestB = j;
               }
             }
           }
+          return [ids[bestA], ids[bestB]];
+        }
+
+        function sampleAnchorDirs(n) {
+          const dirs = [];
+          if (!is3D()) {
+            const base = rng() * TAU;
+            for (let i = 0; i < n; i++) {
+              const a = base + (i / n) * TAU + (rng() - 0.5) * 0.22;
+              dirs.push({ x: Math.cos(a), y: Math.sin(a), z: 0 });
+            }
+            return dirs;
+          }
+          const ga = Math.PI * (3 - Math.sqrt(5));
+          const rot = rng() * TAU;
+          for (let i = 0; i < n; i++) {
+            const y = 1 - ((i + 0.5) / n) * 2;
+            const r = Math.sqrt(Math.max(0, 1 - y * y));
+            const th = ga * i + rot;
+            dirs.push(
+              normalizeObj({
+                x: Math.cos(th) * r + (rng() - 0.5) * 0.22,
+                y: y + (rng() - 0.5) * 0.22,
+                z: Math.sin(th) * r + (rng() - 0.5) * 0.22,
+              })
+            );
+          }
+          return dirs;
+        }
+
+        function beginWeave() {
+          weave.order = [];
+          for (let i = 0; i < springs.length; i++) {
+            springs[i].alive = false;
+            weave.order.push(i);
+          }
+          if (reduced) {
+            for (let i = 0; i < springs.length; i++) springs[i].alive = true;
+            weave.active = false;
+            weave.i = weave.order.length;
+            rebuildAdj();
+            placeSpider(hub);
+            return;
+          }
+          weave.active = true;
+          weave.i = 0;
+          weave.acc = 0;
+          weave.rate = 42;
           rebuildAdj();
-          placeSpider(hub);
+          placeSpider(twigs.length ? twigs[0] : hub);
+          spider.mode = "idle";
+          spider.wait = 0;
         }
 
-        function pinNode(id) {
-          const n = nodes[id];
-          if (!n) return;
-          n.pinned = true;
-          n.invMass = 0;
-          n.pinX = n.x;
-          n.pinY = n.y;
-          n.pinZ = n.z;
+        function playWeaveStep() {
+          if (weave.i >= weave.order.length) return;
+          const s = springs[weave.order[weave.i]];
+          weave.i += 1;
+          if (!s) return;
+          s.alive = true;
+          spider.node = s.b;
+          spider.dest = s.b;
+          spider.mode = "idle";
+          spider.wait = 0;
+          if (weave.i === 1) setCaption("bridge");
+          else if (s.kind === KIND.frame && weave.i < weave.order.length * 0.35) setCaption("frame");
+          else if (s.kind === KIND.radial) setCaption("radials");
+          else if (s.kind === KIND.aux) setCaption("auxiliary spiral");
+          else if (s.kind === KIND.spiral) setCaption("capture spiral");
+          if (weave.i % 8 === 0) ping(240 + s.kind * 28, 0.025, 0.05);
+          if (weave.i % 5 === 0) rebuildAdj();
         }
 
-        function addSurfaceNub(nx, ny, nz) {
-          const L = hypot3(nx, ny, nz) || 1;
-          nubs.push(addNode((nx / L) * SPHERE_R, (ny / L) * SPHERE_R, (nz / L) * SPHERE_R, { pinned: true }));
+        function updateWeave(dt) {
+          if (!weave.active) return;
+          const burst = is3D() ? 4 : 3;
+          weave.acc += dt * weave.rate;
+          while (weave.acc >= 1 && weave.i < weave.order.length) {
+            weave.acc -= 1;
+            for (let b = 0; b < burst && weave.i < weave.order.length; b++) playWeaveStep();
+          }
+          if (weave.i >= weave.order.length) {
+            weave.active = false;
+            rebuildAdj();
+            placeSpider(hub);
+            setCaption(is3D() ? "a web in space" : "an orb web");
+          }
         }
 
-        function buildSphereWeb() {
+        function buildOrbWeb() {
           clearWorld();
           nubs = [];
+          const compact = isCompact();
+          const three = is3D();
+          let n = three ? (compact ? 9 : 12) : compact ? 10 : 12;
+          n += (rng() * 3) | 0;
+          if (n < 8) n = 8;
+          if (three && n > 14) n = 14;
+          if (!three && n > 15) n = 15;
 
-          const compact = coarse || Math.min(width, height) < 560;
-          const meridians = compact ? 12 : 16;
-          const rings = compact ? 18 : 22;
-          const lift = 0.055;
-          const theta0 = 0.16;
-          const theta1 = Math.PI - 0.16;
-          const ringMin = 0.32;
-          const extraMin = compact ? 0.46 : 0.4;
-          const diagMin = 0.36;
+          const rings = three ? (compact ? 8 : 10) : compact ? 13 : 16;
+          const dirs = sampleAnchorDirs(n);
+          const order = tourOrder(dirs);
+          const orderedDirs = [];
+          for (let i = 0; i < n; i++) orderedDirs.push(dirs[order[i]]);
 
-          const cp = Math.cos(pitch);
-          const hubDir = normalizeObj({
-            x: cp * Math.sin(yaw) + (rng() - 0.5) * 0.06,
-            y: Math.sin(pitch) + (rng() - 0.5) * 0.04,
-            z: cp * Math.cos(yaw) + (rng() - 0.5) * 0.06,
-          });
+          const hx = (rng() - 0.5) * (three ? 0.1 : 0.045);
+          const hy = (rng() - 0.5) * (three ? 0.1 : 0.045);
+          const hz = three ? (rng() - 0.5) * 0.1 : 0;
+          hub = addNode(hx, hy, hz, { mass: 1.35 });
 
-          const hp = geodesicPoint(hubDir, 0, 0, lift);
-          hub = addNode(hp.x, hp.y, hp.z, { pinned: true, mass: 1.2 });
-          const southP = geodesicPoint(hubDir, 0, Math.PI, lift);
-          const south = addNode(southP.x, southP.y, southP.z, { pinned: true, mass: 1.2 });
-          addSurfaceNub(hp.x, hp.y, hp.z);
-          addSurfaceNub(southP.x, southP.y, southP.z);
+          const rimScale = [];
+          const twigScale = [];
+          for (let i = 0; i < n; i++) {
+            if (three) {
+              rimScale.push(0.72 + rng() * 0.38);
+              twigScale.push(rimScale[i] * (1.16 + rng() * 0.1));
+            } else {
+              const a = Math.atan2(orderedDirs[i].y, orderedDirs[i].x);
+              rimScale.push(1.0 * (1 + 0.12 * Math.sin(2.1 * a + seed) + (rng() - 0.5) * 0.08));
+              twigScale.push(rimScale[i] * (1.18 + rng() * 0.07));
+            }
+          }
+
+          twigs = [];
+          nubs = [];
+          for (let i = 0; i < n; i++) {
+            const d = orderedDirs[i];
+            const tw = addNode(d.x * twigScale[i], d.y * twigScale[i], d.z * twigScale[i], { pinned: true });
+            twigs.push(tw);
+            nubs.push(tw);
+          }
+
+          const ringT = [];
+          for (let k = 0; k < rings; k++) {
+            const u = (k + 1) / rings;
+            ringT.push(0.055 + 0.9 * Math.pow(u, 0.88) * (1 + (rng() - 0.5) * 0.05));
+          }
+
+          const grid = [];
+          for (let i = 0; i < n; i++) {
+            grid[i] = [];
+            const d = orderedDirs[i];
+            for (let k = 0; k < rings; k++) {
+              const t = ringT[k] * rimScale[i];
+              const j = 1 + (rng() - 0.5) * (three ? 0.04 : 0.03);
+              const dew = k > rings * 0.42 && rng() < (three ? 0.1 : 0.15);
+              grid[i][k] = addNode(hx + d.x * t * j, hy + d.y * t * j, hz + d.z * t * j, {
+                mass: dew ? 1.45 : 0.88,
+                dew: dew,
+              });
+            }
+          }
 
           const linked = new Set();
-          function link(a, b, kind) {
-            if (a == null || b == null || a < 0 || b < 0 || a === b) return;
+          function link(a, b, kind, taut) {
+            if (a == null || b == null || a < 0 || b < 0 || a === b) return -1;
             const lo = a < b ? a : b;
             const hi = a < b ? b : a;
             const key = lo + ":" + hi;
-            if (linked.has(key)) return;
+            if (linked.has(key)) return -1;
             linked.add(key);
-            addSpring(a, b, kind, 1);
+            return addSpring(a, b, kind, taut);
           }
 
-          function thetaAt(k) {
-            return theta0 + (k / (rings - 1)) * (theta1 - theta0);
+          const bridge = farthestPair(twigs);
+          link(bridge[0], bridge[1], KIND.moor, 0.93);
+
+          const frameK = three ? 3 : 2;
+          const framePairs = nearestPairs(twigs, frameK);
+          for (let p = 0; p < framePairs.length; p++) {
+            link(framePairs[p][0], framePairs[p][1], KIND.frame, 0.98);
+          }
+          for (let i = 0; i < n; i++) {
+            const j = (i + 1) % n;
+            link(grid[i][rings - 1], grid[j][rings - 1], KIND.frame, 0.98);
           }
 
-          const phi0 = rng() * 0.4;
-          const grid = [];
-          for (let m = 0; m < meridians; m++) {
-            grid[m] = [];
-            const phi = phi0 + (m / meridians) * TAU;
-            for (let k = 0; k < rings; k++) {
-              const t = k / (rings - 1);
-              const p = geodesicPoint(hubDir, phi, thetaAt(k), lift);
-              const mid = t > 0.18 && t < 0.82;
-              const dew = mid && rng() < 0.1;
-              grid[m][k] = addNode(p.x, p.y, p.z, { mass: dew ? 1.3 : 0.85, dew: dew });
-              if (k === 0) link(hub, grid[m][0], KIND.radial);
-              else link(grid[m][k - 1], grid[m][k], KIND.radial);
+          const radialTaut = three ? 0.985 : 0.97;
+          for (let i = 0; i < n; i++) {
+            link(hub, grid[i][0], KIND.radial, radialTaut);
+            for (let k = 1; k < rings; k++) {
+              link(grid[i][k - 1], grid[i][k], KIND.radial, three ? 0.99 : 0.975);
             }
-            link(grid[m][rings - 1], south, KIND.radial);
+            link(grid[i][rings - 1], twigs[i], KIND.moor, 0.94);
           }
 
-          const extra = [];
-          for (let m = 0; m < meridians; m++) {
-            extra[m] = [];
-            const phi = phi0 + ((m + 0.5) / meridians) * TAU;
-            let prev = -1;
-            for (let k = 0; k < rings; k++) {
-              const ringR = Math.sin(thetaAt(k));
-              if (ringR < extraMin) {
-                extra[m][k] = -1;
-                prev = -1;
-                continue;
-              }
-              const t = k / (rings - 1);
-              const p = geodesicPoint(hubDir, phi, thetaAt(k), lift);
-              const dew = t > 0.22 && t < 0.78 && rng() < 0.08;
-              extra[m][k] = addNode(p.x, p.y, p.z, { mass: dew ? 1.25 : 0.8, dew: dew });
-              if (prev >= 0) link(prev, extra[m][k], KIND.radial);
-              prev = extra[m][k];
-            }
-          }
-
-          for (let k = 0; k < rings; k++) {
-            const ringR = Math.sin(thetaAt(k));
-            if (ringR < ringMin) continue;
-            const kind = ringR < 0.5 ? KIND.aux : KIND.spiral;
-            for (let m = 0; m < meridians; m++) {
-              const mid = extra[m][k];
-              if (mid >= 0) {
-                link(grid[m][k], mid, kind);
-                link(mid, grid[(m + 1) % meridians][k], kind);
+          const inner = three ? 1 : 2;
+          const skipChance = 0.07 + rng() * 0.05;
+          for (let k = inner; k < rings; k++) {
+            const kind = k < inner + (three ? 2 : 3) ? KIND.aux : KIND.spiral;
+            const taut = kind === KIND.spiral ? (three ? 1.0 : 1.03) : 1.0;
+            for (let i = 0; i < n; i++) {
+              if (rng() < skipChance) continue;
+              const j = (i + 1) % n;
+              if (i === n - 1 && k < rings - 1) {
+                link(grid[i][k], grid[0][k + 1], kind, taut);
               } else {
-                link(grid[m][k], grid[(m + 1) % meridians][k], kind);
+                link(grid[i][k], grid[j][k], kind, taut);
+              }
+              if (three && rng() < 0.18 && i + 2 < n + 1) {
+                link(grid[i][k], grid[(i + 2) % n][k], KIND.aux, 1.0);
               }
             }
           }
 
-          for (let k = 0; k < rings - 1; k++) {
-            if (Math.min(Math.sin(thetaAt(k)), Math.sin(thetaAt(k + 1))) < diagMin) continue;
-            for (let m = 0; m < meridians; m++) {
-              const n1 = (m + 1) % meridians;
-              link(grid[m][k], grid[n1][k + 1], KIND.spiral);
-              if (!compact || k % 2 === 0) {
-                link(grid[n1][k], grid[m][k + 1], KIND.aux);
-              }
-            }
-          }
-
-          for (let k = 0; k < rings - 1; k++) {
-            if (Math.min(Math.sin(thetaAt(k)), Math.sin(thetaAt(k + 1))) < extraMin) continue;
-            for (let m = 0; m < meridians; m++) {
-              const a = extra[m][k];
-              const bFwd = extra[(m + 1) % meridians][k + 1];
-              if (a >= 0 && bFwd >= 0) link(a, bFwd, KIND.spiral);
-              if (!compact) {
-                const bBack = extra[(m + meridians - 1) % meridians][k + 1];
-                if (a >= 0 && bBack >= 0 && k % 2 === 0) link(a, bBack, KIND.aux);
-              }
-            }
-          }
-
-          const kEq = Math.round(((Math.PI * 0.5 - theta0) / (theta1 - theta0)) * (rings - 1));
-          const step = Math.max(2, Math.round(meridians / 4));
-          for (let m = 0; m < meridians; m += step) {
-            const id = grid[m][kEq];
-            pinNode(id);
-            const n = nodes[id];
-            addSurfaceNub(n.x, n.y, n.z);
-          }
-
-          rebuildAdj();
-          placeSpider(hub);
+          beginWeave();
         }
 
         function placeSpider(at) {
@@ -723,7 +823,7 @@
               y: y,
               z: z,
               vx: (rng() - 0.5) * 1.1,
-              vy: (rng() - 0.5) * 1.1 - (mode === "plane" ? 0.15 : 0),
+              vy: (rng() - 0.5) * 1.1 - (mode === "2d" ? 0.15 : 0),
               vz: (rng() - 0.5) * 1.1,
               life: 0.7 + rng() * 0.35,
             });
@@ -839,7 +939,7 @@
         const _pm = { sx: 0, sy: 0, cz: 1, ok: true };
 
         function projectNode(n, out) {
-          if (mode === "plane") return simToScreen2D(n.x, n.y, out);
+          if (mode === "2d") return simToScreen2D(n.x, n.y, out);
           return project(n.x, n.y, n.z, out);
         }
 
@@ -879,7 +979,6 @@
             if (n.pinned || n.invMass === 0) continue;
             projectNode(n, _pm);
             if (!_pm.ok) continue;
-            if (mode === "sphere" && pointOccluded(n.x, n.y, n.z)) continue;
             const d = Math.hypot(_pm.sx - sx, _pm.sy - sy);
             if (d < bestD) {
               bestD = d;
@@ -901,9 +1000,6 @@
             projectNode(a, _pa);
             projectNode(b, _pb);
             if (!_pa.ok || !_pb.ok) continue;
-            if (mode === "sphere") {
-              if (pointOccluded(a.x, a.y, a.z) && pointOccluded(b.x, b.y, b.z)) continue;
-            }
             const d = distPointSeg(sx, sy, _pa.sx, _pa.sy, _pb.sx, _pb.sy);
             if (d < bestD) {
               bestD = d;
@@ -924,7 +1020,7 @@
         }
 
         function grabTargetFromPointer(sx, sy, node) {
-          if (mode === "plane") return screenToSim2D(sx, sy);
+          if (mode === "2d") return screenToSim2D(sx, sy);
           const ray = rayFromScreen(sx, sy);
           const px = node.x - camX;
           const py = node.y - camY;
@@ -954,7 +1050,7 @@
           dy /= L;
           dz /= L;
           let px, py, pz;
-          if (mode === "plane") {
+          if (mode === "2d") {
             px = -dy;
             py = dx;
             pz = 0;
@@ -1020,11 +1116,12 @@
 
         function updateSpider(dt) {
           if (!spider || !nodes.length) return;
-          spider.phase += dt * (spider.mode === "walk" ? 14 : 3);
+          spider.phase += dt * (spider.mode === "walk" ? 14 : weave.active ? 18 : 3);
           if (reduced) {
             spider.mode = "idle";
             return;
           }
+          if (weave.active) return;
           if (spider.wait > 0) {
             spider.wait -= dt;
             return;
@@ -1150,7 +1247,7 @@
         }
 
         function integrate(dt) {
-          const g = mode === "plane" ? 2.35 : 0.06;
+          const g = mode === "2d" ? 2.35 : 0.55;
           const damp = reduced ? 0.92 : 0.985;
           const dt2 = dt * dt;
           const vmax = 1.8;
@@ -1172,9 +1269,9 @@
             let vx = (n.x - n.px) * damp;
             let vy = (n.y - n.py) * damp;
             let vz = (n.z - n.pz) * damp;
-            const ax = wind * (mode === "plane" ? 0.9 : 0.35);
-            const ay = mode === "plane" ? g : -g;
-            const az = mode === "sphere" ? windz : 0;
+            const ax = wind * (mode === "2d" ? 0.9 : 0.25);
+            const ay = mode === "2d" ? g : -g;
+            const az = mode === "3d" ? windz : 0;
             let v2 = vx * vx + vy * vy + vz * vz;
             if (v2 > vmax * vmax) {
               const s = vmax / Math.sqrt(v2);
@@ -1199,7 +1296,7 @@
               n.py = n.y;
               n.pz = n.z;
             }
-            const lim = mode === "plane" ? 2.8 : 2.7;
+            const lim = mode === "2d" ? 2.8 : 3.4;
             const wr = hypot3(n.x, n.y, n.z);
             if (wr > lim) {
               const s = lim / wr;
@@ -1209,18 +1306,6 @@
               n.px = n.x;
               n.py = n.y;
               n.pz = n.z;
-            }
-            if (mode === "sphere") {
-              collideSphere(n);
-              const r = hypot3(n.x, n.y, n.z);
-              const target = n.restR > 0.2 ? n.restR : SPHERE_R + 0.07;
-              if (r > 1e-6) {
-                const nr = r + (target - r) * 0.18;
-                const s = nr / r;
-                n.x *= s;
-                n.y *= s;
-                n.z *= s;
-              }
             }
           }
         }
@@ -1260,28 +1345,6 @@
             b.y -= dy * sB;
             b.z -= dz * sB;
           }
-          if (mode === "sphere") {
-            for (let i = 0; i < nodes.length; i++) collideSphere(nodes[i]);
-            stickToShell();
-          }
-        }
-
-        function stickToShell() {
-          const grabbedNode = grab ? grab.node : -1;
-          for (let i = 0; i < nodes.length; i++) {
-            const n = nodes[i];
-            if (n.pinned || i === grabbedNode) continue;
-            const r = hypot3(n.x, n.y, n.z);
-            const target = n.restR > 0.2 ? n.restR : SPHERE_R + 0.07;
-            if (r > 1e-6) {
-              const nr = r + (target - r) * 0.28;
-              const s = nr / r;
-              n.x *= s;
-              n.y *= s;
-              n.z *= s;
-            }
-            collideSphere(n);
-          }
         }
 
         function applyGrab() {
@@ -1312,14 +1375,16 @@
           grab.lx = n.x;
           grab.ly = n.y;
           grab.lz = n.z;
-          if (mode === "sphere") collideSphere(n);
         }
 
         function stepPhysics(dt) {
-          const dense = mode === "sphere" && springs.length > 800;
+          if (weave.active) {
+            applyGrab();
+            return;
+          }
           const steps = reduced ? 2 : 3;
           const h = dt / steps;
-          const iters = reduced ? 3 : dense ? 4 : 5;
+          const iters = reduced ? 3 : 5;
           for (let s = 0; s < steps; s++) {
             applyGrab();
             integrate(h);
@@ -1328,7 +1393,7 @@
         }
 
         function updateParticles(dt) {
-          const g = mode === "plane" ? 1.4 : 0.4;
+          const g = mode === "2d" ? 1.4 : 0.4;
           for (let i = particles.length - 1; i >= 0; i--) {
             const p = particles[i];
             p.life -= dt;
@@ -1336,7 +1401,7 @@
               particles.splice(i, 1);
               continue;
             }
-            p.vy += (mode === "plane" ? g : -g) * dt;
+            p.vy += (mode === "2d" ? g : -g) * dt;
             p.x += p.vx * dt;
             p.y += p.vy * dt;
             p.z += p.vz * dt;
@@ -1355,7 +1420,7 @@
             return;
           }
           if (snipOn) caption.textContent = "touch a thread to snip it";
-          else if (mode === "sphere") caption.textContent = "drag silk to pull · empty-drag to orbit";
+          else if (mode === "3d") caption.textContent = "drag silk to pull · empty-drag to orbit";
           else caption.textContent = "drag a thread · tap to pluck · snip to cut";
         }
 
@@ -1366,13 +1431,12 @@
           yaw = 0.42 + (rng() - 0.5) * 0.25;
           pitch = 0.3;
           camDist = 3.55;
-          if (mode === "plane") buildPlaneWeb();
-          else buildSphereWeb();
+          buildOrbWeb();
           updateCamera();
-          btnPlane.setAttribute("aria-checked", mode === "plane" ? "true" : "false");
-          btnSphere.setAttribute("aria-checked", mode === "sphere" ? "true" : "false");
-          barHint.textContent = mode === "sphere" ? "orbit the glass · pull the silk" : "drag silk · tap to pluck";
-          setCaption(mode === "sphere" ? "a web around a glass float" : "an orb web on the plane");
+          btnPlane.setAttribute("aria-checked", mode === "2d" ? "true" : "false");
+          btnSphere.setAttribute("aria-checked", mode === "3d" ? "true" : "false");
+          barHint.textContent = mode === "3d" ? "orbit · pull the silk" : "drag silk · tap to pluck";
+          setCaption(mode === "3d" ? "a spider in 3D space" : "an orb web");
           canvas.classList.toggle("is-snip", snipOn);
         }
 
@@ -1461,71 +1525,26 @@
           ctx.globalAlpha = 1;
         }
 
-        function hugPoint(x, y, z) {
-          const minR = SPHERE_R + 0.034;
-          const r = hypot3(x, y, z);
-          if (r < minR && r > 1e-8) {
-            const s = minR / r;
-            return { x: x * s, y: y * s, z: z * s };
-          }
-          return { x: x, y: y, z: z };
-        }
-
         function collectDrawnSprings() {
           const front = [];
           const back = [];
-          const q = { sx: 0, sy: 0, cz: 1, ok: true };
           for (let i = 0; i < springs.length; i++) {
             const s = springs[i];
             if (!s.alive) continue;
             const a = nodes[s.a];
             const b = nodes[s.b];
-            if (mode !== "sphere") {
-              projectNode(a, _pa);
-              projectNode(b, _pb);
-              if (!_pa.ok || !_pb.ok) continue;
-              front.push({
-                kind: s.kind,
-                x1: _pa.sx,
-                y1: _pa.sy,
-                x2: _pb.sx,
-                y2: _pb.sy,
-              });
-              continue;
-            }
-            const dist = hypot3(b.x - a.x, b.y - a.y, b.z - a.z);
-            const parts = clamp(Math.ceil(dist / 0.16), 1, 7);
-            let prev = null;
-            let prevOk = false;
-            for (let p = 0; p <= parts; p++) {
-              const t = p / parts;
-              const h = hugPoint(
-                a.x + (b.x - a.x) * t,
-                a.y + (b.y - a.y) * t,
-                a.z + (b.z - a.z) * t
-              );
-              project(h.x, h.y, h.z, q);
-              const ok = q.ok;
-              const sx = q.sx;
-              const sy = q.sy;
-              const cz = q.cz;
-              if (prev && prevOk && ok) {
-                const mx = (prev.x + h.x) * 0.5;
-                const my = (prev.y + h.y) * 0.5;
-                const mz = (prev.z + h.z) * 0.5;
-                const item = {
-                  kind: s.kind,
-                  x1: prev.sx,
-                  y1: prev.sy,
-                  x2: sx,
-                  y2: sy,
-                };
-                if (pointOccluded(mx, my, mz)) back.push(item);
-                else front.push(item);
-              }
-              prev = { x: h.x, y: h.y, z: h.z, sx: sx, sy: sy, cz: cz };
-              prevOk = ok;
-            }
+            projectNode(a, _pa);
+            projectNode(b, _pb);
+            if (!_pa.ok || !_pb.ok) continue;
+            const item = {
+              kind: s.kind,
+              x1: _pa.sx,
+              y1: _pa.sy,
+              x2: _pb.sx,
+              y2: _pb.sy,
+            };
+            if (mode === "3d" && (_pa.cz + _pb.cz) * 0.5 > camDist) back.push(item);
+            else front.push(item);
           }
           return { front: front, back: back };
         }
@@ -1534,10 +1553,10 @@
           for (let i = 0; i < nodes.length; i++) {
             const n = nodes[i];
             if (!n.dew) continue;
+            if (weave.active) continue;
             projectNode(n, _pm);
             if (!_pm.ok) continue;
-            if (mode === "sphere" && pointOccluded(n.x, n.y, n.z)) continue;
-            const r = mode === "sphere" ? clamp(3.4 * (projF / (_pm.cz * 220)), 1.4, 3.6) : 3.1;
+            const r = mode === "3d" ? clamp(3.4 * (projF / (_pm.cz * 220)), 1.4, 3.6) : 3.1;
             ctx.beginPath();
             ctx.fillStyle = "rgba(255, 250, 235, 0.78)";
             ctx.arc(_pm.sx, _pm.sy, r, 0, TAU);
@@ -1552,27 +1571,20 @@
         function drawSpider() {
           if (!spider) return;
           const p = spiderPos();
-          if (mode === "sphere" && pointOccluded(p.x, p.y, p.z)) {
-            project(p.x, p.y, p.z, _pm);
-            if (_pm.ok) {
-              ctx.globalAlpha = 0.18;
-            } else return;
-          } else {
-            projectNode({ x: p.x, y: p.y, z: p.z }, _pm);
-            ctx.globalAlpha = 1;
-          }
+          projectNode({ x: p.x, y: p.y, z: p.z }, _pm);
+          ctx.globalAlpha = 1;
           if (!_pm.ok) {
             ctx.globalAlpha = 1;
             return;
           }
           const sc =
-            mode === "sphere" ? clamp(16 * (projF / (_pm.cz * 210)), 8, 18) : 15;
+            mode === "3d" ? clamp(16 * (projF / (_pm.cz * 210)), 8, 18) : 15;
           const ang = Math.atan2(
-            mode === "plane" ? p.ay : 0,
-            mode === "plane" ? p.ax : 1
+            mode === "2d" ? p.ay : 0,
+            mode === "2d" ? p.ax : 1
           );
           let screenAng = ang;
-          if (mode === "plane") {
+          if (mode === "2d") {
             screenAng = Math.atan2(p.ay, p.ax);
           } else {
             const q = { sx: 0, sy: 0, cz: 1, ok: true };
@@ -1624,7 +1636,6 @@
             const p = particles[i];
             projectNode(p, _pm);
             if (!_pm.ok) continue;
-            if (mode === "sphere" && pointOccluded(p.x, p.y, p.z)) continue;
             ctx.globalAlpha = clamp(p.life, 0, 1) * 0.8;
             ctx.fillStyle = "#f4ead6";
             ctx.beginPath();
@@ -1634,62 +1645,27 @@
           ctx.globalAlpha = 1;
         }
 
-        function drawSphereBody() {
-          project(0, 0, 0, _pm);
-          if (!_pm.ok) return;
-          const limbCenterK = (SPHERE_R * SPHERE_R) / camDist;
-          const limbR = SPHERE_R * Math.sqrt(Math.max(0, 1 - (SPHERE_R * SPHERE_R) / (camDist * camDist)));
-          const lcx = (camX / camDist) * limbCenterK;
-          const lcy = (camY / camDist) * limbCenterK;
-          const lcz = (camZ / camDist) * limbCenterK;
-          const limbPt = {
-            x: lcx + rightX * limbR,
-            y: lcy + rightY * limbR,
-            z: lcz + rightZ * limbR,
-          };
-          project(lcx, lcy, lcz, _pa);
-          project(limbPt.x, limbPt.y, limbPt.z, _pb);
-          if (!_pa.ok || !_pb.ok) return;
-          const rad = Math.hypot(_pb.sx - _pa.sx, _pb.sy - _pa.sy);
-          const g = ctx.createRadialGradient(
-            _pa.sx - rad * 0.28,
-            _pa.sy - rad * 0.34,
-            rad * 0.08,
-            _pa.sx,
-            _pa.sy,
-            rad
-          );
-          g.addColorStop(0, "rgba(214, 232, 222, 0.42)");
-          g.addColorStop(0.38, "rgba(92, 128, 112, 0.33)");
-          g.addColorStop(0.72, "rgba(36, 58, 50, 0.5)");
-          g.addColorStop(1, "rgba(210, 228, 218, 0.55)");
-          ctx.beginPath();
-          ctx.fillStyle = g;
-          ctx.arc(_pa.sx, _pa.sy, rad, 0, TAU);
-          ctx.fill();
-          ctx.beginPath();
-          ctx.strokeStyle = "rgba(236, 246, 240, 0.42)";
-          ctx.lineWidth = 1.6;
-          ctx.arc(_pa.sx, _pa.sy, rad - 0.6, 0, TAU);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.fillStyle = "rgba(255, 255, 255, 0.22)";
-          ctx.ellipse(_pa.sx - rad * 0.28, _pa.sy - rad * 0.38, rad * 0.22, rad * 0.12, -0.5, 0, TAU);
-          ctx.fill();
-
-          for (let i = 0; i < nubs.length; i++) {
-            const n = nodes[nubs[i]];
-            if (pointOccluded(n.x, n.y, n.z)) continue;
-            project(n.x, n.y, n.z, _pm);
-            if (!_pm.ok) continue;
-            const r = clamp(4.5 * (projF / (_pm.cz * 200)), 2.2, 6);
+        function drawTwigs3D() {
+          ctx.lineCap = "round";
+          for (let i = 0; i < twigs.length; i++) {
+            const n = nodes[twigs[i]];
+            const L = hypot3(n.x, n.y, n.z) || 1;
+            const ox = n.x * 1.38;
+            const oy = n.y * 1.38;
+            const oz = n.z * 1.38;
+            project(ox, oy, oz, _pa);
+            project(n.x, n.y, n.z, _pb);
+            if (!_pa.ok || !_pb.ok) continue;
+            const w = clamp(7 * (projF / (_pb.cz * 220)), 2.4, 7);
+            ctx.strokeStyle = "rgba(42, 28, 16, 0.92)";
+            ctx.lineWidth = w;
             ctx.beginPath();
+            ctx.moveTo(_pa.sx, _pa.sy);
+            ctx.lineTo(_pb.sx, _pb.sy);
+            ctx.stroke();
             ctx.fillStyle = "#3a2a18";
-            ctx.arc(_pm.sx, _pm.sy, r, 0, TAU);
-            ctx.fill();
             ctx.beginPath();
-            ctx.fillStyle = "rgba(120, 88, 48, 0.8)";
-            ctx.arc(_pm.sx - r * 0.2, _pm.sy - r * 0.22, r * 0.45, 0, TAU);
+            ctx.arc(_pb.sx, _pb.sy, w * 0.55, 0, TAU);
             ctx.fill();
           }
         }
@@ -1751,14 +1727,14 @@
         }
 
         function render() {
-          if (mode === "plane") drawPlaneBackground();
+          if (mode === "2d") drawPlaneBackground();
           else drawSphereBackground();
 
           const drawn = collectDrawnSprings();
-          if (mode === "sphere") {
-            drawSpringPass(drawn.back, { alpha: 0.08, width: 2.2, core: 0.2, scale: 0.72 });
-            drawSphereBody();
-            drawSpringPass(drawn.front, { alpha: 0.16, width: 3.6, core: 0.88, scale: 1 });
+          if (mode === "3d") {
+            drawSpringPass(drawn.back, { alpha: 0.07, width: 2.0, core: 0.28, scale: 0.78 });
+            drawTwigs3D();
+            drawSpringPass(drawn.front, { alpha: 0.16, width: 3.4, core: 0.9, scale: 1 });
           } else {
             drawTwigs();
             drawSpringPass(drawn.front, { alpha: 0.14, width: 3.8, core: 0.9, scale: 1 });
@@ -1790,8 +1766,9 @@
           if (dt < 0) dt = 0;
           time += dt;
           if (captionTimer > 0) captionTimer -= dt;
-          else idleCaption();
-          if (mode === "sphere") updateCamera();
+          else if (!weave.active) idleCaption();
+          if (mode === "3d") updateCamera();
+          updateWeave(dt);
           stepPhysics(dt);
           updateSpider(dt);
           updateParticles(dt);
@@ -1847,7 +1824,7 @@
           };
           pointers.set(e.pointerId, p);
 
-          if (mode === "sphere" && pointers.size >= 2) {
+          if (mode === "3d" && pointers.size >= 2) {
             endGrab(false, null);
             orbit = null;
             slash = null;
@@ -1871,7 +1848,7 @@
               cutSpring(hit, false);
               setCaption("snipped");
               slash = { id: p.id, x: p.x, y: p.y, snip: true };
-            } else if (mode === "sphere") {
+            } else if (mode === "3d") {
               startOrbit(p.id, p.x, p.y);
             }
             return;
@@ -1912,7 +1889,7 @@
             return;
           }
 
-          if (mode === "sphere") startOrbit(p.id, p.x, p.y);
+          if (mode === "3d") startOrbit(p.id, p.x, p.y);
           else slash = { id: p.id, x: p.x, y: p.y, snip: false };
         }
 
@@ -1962,8 +1939,6 @@
                 projectNode(nodes[s.a], _pa);
                 projectNode(nodes[s.b], _pb);
                 if (!_pa.ok || !_pb.ok) continue;
-                if (mode === "sphere" && pointOccluded((nodes[s.a].x + nodes[s.b].x) * 0.5, (nodes[s.a].y + nodes[s.b].y) * 0.5, (nodes[s.a].z + nodes[s.b].z) * 0.5))
-                  continue;
                 if (segIntersect(slash.x, slash.y, p.x, p.y, _pa.sx, _pa.sy, _pb.sx, _pb.sy) || distPointSeg(p.x, p.y, _pa.sx, _pa.sy, _pb.sx, _pb.sy) < 6) {
                   if (time - lastCutAt > 0.012) {
                     cutSpring(s, false);
@@ -2003,7 +1978,7 @@
         }
 
         function onWheel(e) {
-          if (mode !== "sphere") return;
+          if (mode !== "3d") return;
           e.preventDefault();
           const dir = e.deltaY > 0 ? 1.08 : 0.92;
           camDist = clamp(camDist * dir, 2.35, 5.8);
@@ -2054,10 +2029,10 @@
         );
 
         btnPlane.addEventListener("click", function () {
-          if (mode !== "plane") newWeb("plane");
+          if (mode !== "2d") newWeb("2d");
         });
         btnSphere.addEventListener("click", function () {
-          if (mode !== "sphere") newWeb("sphere");
+          if (mode !== "3d") newWeb("3d");
         });
         btnSnip.addEventListener("click", function () {
           snipOn = !snipOn;
@@ -2071,8 +2046,8 @@
         });
 
         document.addEventListener("keydown", function (e) {
-          if (e.key === "1") newWeb("plane");
-          else if (e.key === "2") newWeb("sphere");
+          if (e.key === "1") newWeb("2d");
+          else if (e.key === "2") newWeb("3d");
           else if (e.key === "r" || e.key === "R") newWeb(mode);
           else if (e.key === "x" || e.key === "X" || e.key === "c" || e.key === "C") {
             snipOn = !snipOn;
@@ -2105,7 +2080,7 @@
         }
 
         resize();
-        newWeb("plane");
+        newWeb("2d");
         requestAnimationFrame(loop);
       })();
     </script>
