@@ -50,13 +50,15 @@
         left: 0;
         right: 0;
         height: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
-        padding: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px))) 64px 4px 96px;
+        padding: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px))) 100px 4px 96px;
         box-sizing: border-box;
         pointer-events: none;
         z-index: 5;
       }
       .hud .turn-pill, .hud .wild-badge { pointer-events: auto; }
       .idea-bar .bar-end > span { display: none; }
+      .rules-btn-label { display: none; }
+      .rules-btn { min-width: 32px; padding: 0; width: 32px; }
       .turn-pill { padding: 5px 10px; font-size: 12px; }
       .wild-badge .mini-card, .wild-badge .mini-face { width: 28px; height: 36px; }
       .wild-badge .mini-rank { font-size: 13px; }
@@ -776,6 +778,44 @@
     .settings-btn[aria-expanded="true"] {
       background: rgba(255, 250, 243, 0.14);
     }
+    .rules-btn {
+      height: 32px;
+      min-width: 32px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--ink);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      font-family: var(--ui);
+      font-size: 13px;
+      font-weight: 650;
+      line-height: 1;
+      box-shadow: var(--shadow);
+    }
+    .rules-btn-mark {
+      display: grid;
+      place-items: center;
+      width: 32px;
+      height: 32px;
+      font-family: var(--rank);
+      font-size: 18px;
+      font-weight: 560;
+    }
+    .rules-btn-label { display: none; padding-right: 10px; }
+    .rules-btn:hover,
+    .rules-btn[aria-expanded="true"] {
+      background: var(--cream);
+    }
+    @media (min-width: 480px) {
+      .rules-btn { padding-left: 0; }
+      .rules-btn-label { display: inline; }
+    }
     .settings-pop {
       position: absolute;
       top: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
@@ -826,6 +866,129 @@
     }
     .win-settings .settings-label { margin-bottom: 8px; }
     [data-action="again"] { margin-top: 14px; }
+
+    .rules-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(36, 28, 20, 0.55);
+      padding: 12px 12px calc(12px + max(env(safe-area-inset-bottom, 0px), var(--vv-bottom, 0px)));
+    }
+    .rules-overlay.is-on { display: flex; }
+    .rules-overlay[hidden] { display: none !important; }
+    .rules-panel {
+      position: relative;
+      z-index: 1;
+      background: #fffaf3;
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 20px;
+      width: min(440px, 100%);
+      max-height: min(88dvh, 720px);
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow);
+      outline: none;
+      opacity: 1;
+      animation: lay-sheet-up 0.22s ease both;
+    }
+    .rules-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 12px 10px 20px;
+      flex-shrink: 0;
+    }
+    .rules-head h2 {
+      font-family: var(--rank);
+      font-weight: 560;
+      font-size: 1.45rem;
+      line-height: 1.15;
+      margin: 0;
+      padding-top: 4px;
+    }
+    .rules-close {
+      width: 40px;
+      height: 40px;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 12px;
+      background: var(--cream);
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      font-size: 22px;
+      line-height: 1;
+    }
+    .rules-close:hover { background: var(--line); }
+    .rules-body {
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 0 20px 20px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .rules-body h3 {
+      font-family: var(--rank);
+      font-weight: 560;
+      font-size: 1.05rem;
+      margin: 16px 0 6px;
+    }
+    .rules-body h3:first-child { margin-top: 0; }
+    .rules-body p, .rules-body ul {
+      margin: 0 0 8px;
+      font-size: 15px;
+      line-height: 1.4;
+      color: var(--ink);
+    }
+    .rules-body ul {
+      padding-left: 1.15em;
+    }
+    .rules-body li { margin: 0 0 4px; }
+    .rules-body li:last-child { margin-bottom: 0; }
+    .rules-credit {
+      margin: 18px 0 0;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+      font-style: italic;
+    }
+    @media (min-width: 800px) and (min-height: 600px) {
+      .rules-overlay {
+        align-items: center;
+        padding: 24px;
+      }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .rules-overlay {
+        align-items: stretch;
+        padding: 8px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+      }
+      .rules-panel {
+        width: min(720px, 100%);
+        max-height: none;
+        height: 100%;
+        border-radius: 16px;
+      }
+      .rules-head { padding: 10px 8px 6px 16px; }
+      .rules-head h2 { font-size: 1.15rem; padding-top: 6px; }
+      .rules-close { width: 36px; height: 36px; }
+      .rules-body { padding: 0 16px 12px; }
+      .rules-body h3 { margin: 10px 0 4px; font-size: 0.98rem; }
+      .rules-body p, .rules-body ul { font-size: 13px; margin-bottom: 6px; }
+      .rules-credit { margin-top: 10px; padding-top: 10px; font-size: 13px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .rules-panel { animation: none; }
+    }
 
     .seat, .you-tray { position: relative; }
     .you-tray { z-index: 5; }
@@ -1102,13 +1265,15 @@
         left: 0;
         right: 0;
         height: calc(44px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px)));
-        padding: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px))) 64px 4px 96px;
+        padding: calc(4px + max(env(safe-area-inset-top, 0px), var(--vv-top, 0px))) 100px 4px 96px;
         box-sizing: border-box;
         pointer-events: none;
         z-index: 5;
       }
       .hud .turn-pill, .hud .wild-badge { pointer-events: auto; }
       .idea-bar .bar-end > span { display: none; }
+      .rules-btn-label { display: none; }
+      .rules-btn { min-width: 32px; padding: 0; width: 32px; }
       .turn-pill { padding: 5px 10px; font-size: 12px; }
       .wild-badge .mini-card, .wild-badge .mini-face { width: 28px; height: 36px; }
       .wild-badge .mini-rank { font-size: 13px; }
@@ -1170,6 +1335,10 @@
       <a href="../../">← ideas</a>
       <div class="bar-end">
         <span>Mega Fish</span>
+        <button type="button" class="rules-btn" id="rules-btn" aria-label="How to play" aria-haspopup="dialog" aria-expanded="false" aria-controls="rules-overlay">
+          <span class="rules-btn-mark" aria-hidden="true">?</span>
+          <span class="rules-btn-label">Rules</span>
+        </button>
         <button type="button" class="settings-btn" id="settings-btn" aria-label="Ask mode" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings-pop">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
             <path fill="currentColor" d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.2 7.2 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2h-3.8a.5.5 0 0 0-.5.42l-.36 2.54c-.59.22-1.14.53-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.8 8.48a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94L2.92 14.16a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.4.31.64.22l2.39-.96c.49.41 1.04.72 1.63.94l.36 2.54c.05.24.26.42.5.42h3.8c.24 0 .45-.18.5-.42l.36-2.54c.59-.22 1.14-.53 1.63-.94l2.39.96c.23.09.51 0 .64-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/>
@@ -1237,6 +1406,52 @@
         </div>
       </div>
       <button type="button" data-action="again">Play again</button>
+    </div>
+  </div>
+  <div class="rules-overlay" id="rules-overlay" hidden>
+    <div class="rules-panel" id="rules-panel" role="dialog" aria-modal="true" aria-labelledby="rules-title" tabindex="-1">
+      <div class="rules-head">
+        <h2 id="rules-title">How to play Mega Fish</h2>
+        <button type="button" class="rules-close" id="rules-close" aria-label="Close rules">&times;</button>
+      </div>
+      <div class="rules-body">
+        <h3>Goal</h3>
+        <p>Race to 3 sets. A set is 4 cards of one rank. First to 3 wins!</p>
+
+        <h3>Setup</h3>
+        <p>You play against Finn, Pip, and Dot. Everyone gets 5 cards. The rest go in the pond. One extra card is flipped — that rank is wild for the whole game. The deck also has 2 jokers.</p>
+
+        <h3>A turn</h3>
+        <p>Ask for a rank you hold. You need a real card of that rank — not a joker, not a wild, and not a rank someone already laid.</p>
+
+        <h3>Asking</h3>
+        <ul>
+          <li><strong>Ask all</strong> (the usual setting): tap a rank. You ask everyone at once.</li>
+          <li><strong>Ask one:</strong> tap a rank, then tap the player you want to ask.</li>
+        </ul>
+        <p>Change this with the gear button.</p>
+
+        <h3>Hits and misses</h3>
+        <ul>
+          <li><strong>Hit:</strong> they give you every card of that rank they have. Then your turn ends.</li>
+          <li><strong>Miss:</strong> they say Go fish! Draw 1 card from the pond. If the pond is empty, just pass.</li>
+          <li><strong>Lucky fish:</strong> if that pond card is the rank you asked for, you get one extra turn. You only get this once in a row.</li>
+        </ul>
+
+        <h3>Wilds and jokers</h3>
+        <p>Wild rank cards and jokers cannot be asked for, and nobody hands them over when you ask. They can fill a set of another rank — you still need at least one real card of that rank. Jokers fill first, then wilds.</p>
+
+        <h3>Laying sets</h3>
+        <p>Four real cards of the same rank lay themselves. If a joker or wild is in the set, you choose <strong>Lay it</strong> or <strong>Keep</strong>. You can also tap <strong>Lay set</strong> on your hand. Keep means you hold those cards for now. Finn, Pip, and Dot always lay those sets.</p>
+
+        <h3>Nothing to ask</h3>
+        <p>If you have no rank you can ask for, skip the ask and draw 2 cards from the pond (or 1 if only one is left). Then your turn ends — no lucky extra turn. If the pond is empty, just pass.</p>
+
+        <h3>How you win</h3>
+        <p>First to 3 sets wins. If everyone gets stuck — all hands empty, or nobody can ask and the pond is empty — whoever has the most sets wins. Same number of sets is a draw.</p>
+
+        <p class="rules-credit">Invented by Archer, Reyna, and Scott Lackey because regular Go Fish was boring.</p>
+      </div>
     </div>
   </div>
   <script>
@@ -3179,10 +3394,68 @@
       if (open) pop.removeAttribute("hidden");
       else pop.setAttribute("hidden", "");
     }
+    let rulesPrevFocus = null;
+    function isRulesOpen() {
+      const overlay = document.getElementById("rules-overlay");
+      return !!(overlay && overlay.classList.contains("is-on"));
+    }
+    function rulesFocusables() {
+      const panel = document.getElementById("rules-panel");
+      if (!panel) return [];
+      return Array.prototype.slice.call(panel.querySelectorAll(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      )).filter(function (el) {
+        return !el.disabled && el.getAttribute("aria-hidden") !== "true";
+      });
+    }
+    function setRulesOpen(open) {
+      const overlay = document.getElementById("rules-overlay");
+      const btn = document.getElementById("rules-btn");
+      const panel = document.getElementById("rules-panel");
+      const table = document.getElementById("table");
+      const lay = document.getElementById("lay-sheet");
+      const win = document.getElementById("win-overlay");
+      if (!overlay || !btn || !panel) return;
+      if (open) {
+        if (isRulesOpen()) return;
+        setSettingsOpen(false);
+        rulesPrevFocus = document.activeElement;
+        overlay.removeAttribute("hidden");
+        overlay.classList.add("is-on");
+        btn.setAttribute("aria-expanded", "true");
+        if (table) table.inert = true;
+        if (lay) lay.inert = true;
+        if (win) win.inert = true;
+        const close = document.getElementById("rules-close");
+        (close || panel).focus();
+      } else {
+        if (!isRulesOpen()) return;
+        overlay.classList.remove("is-on");
+        overlay.setAttribute("hidden", "");
+        btn.setAttribute("aria-expanded", "false");
+        if (table) table.inert = false;
+        if (lay) lay.inert = false;
+        if (win) win.inert = false;
+        const back = rulesPrevFocus && document.contains(rulesPrevFocus) ? rulesPrevFocus : btn;
+        rulesPrevFocus = null;
+        if (back && typeof back.focus === "function") back.focus();
+      }
+    }
     document.getElementById("settings-btn").addEventListener("click", function (e) {
       e.stopPropagation();
       const open = document.getElementById("settings-btn").getAttribute("aria-expanded") !== "true";
       setSettingsOpen(open);
+    });
+    document.getElementById("rules-btn").addEventListener("click", function (e) {
+      e.stopPropagation();
+      setRulesOpen(!isRulesOpen());
+    });
+    document.getElementById("rules-close").addEventListener("click", function (e) {
+      e.stopPropagation();
+      setRulesOpen(false);
+    });
+    document.getElementById("rules-overlay").addEventListener("click", function (e) {
+      if (e.target === e.currentTarget) setRulesOpen(false);
     });
     document.addEventListener("click", function (e) {
       const modeBtn = e.target.closest("[data-ask-mode]");
@@ -3195,7 +3468,31 @@
       }
     });
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") setSettingsOpen(false);
+      if (e.key === "Escape") {
+        if (isRulesOpen()) {
+          e.preventDefault();
+          setRulesOpen(false);
+          return;
+        }
+        setSettingsOpen(false);
+        return;
+      }
+      if (!isRulesOpen() || e.key !== "Tab") return;
+      const list = rulesFocusables();
+      if (!list.length) {
+        e.preventDefault();
+        document.getElementById("rules-panel").focus();
+        return;
+      }
+      const first = list[0];
+      const last = list[list.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     });
     syncAskModeUI();
 
@@ -3277,6 +3574,8 @@
       getAskMode: function () { return askMode; },
       setAskMode: setAskMode,
       setSettingsOpen: setSettingsOpen,
+      setRulesOpen: setRulesOpen,
+      isRulesOpen: isRulesOpen,
       hideBubbles: hideBubbles,
       showBubble: showBubble,
       stageReadabilityShot: stageReadabilityShot,
