@@ -47,7 +47,7 @@ window.IDEAS = [
   {
     slug: "spiderweb",
     title: "Spiderweb",
-    blurb: "An orb web you can pull, pluck and snip. One probabilistic spider algorithm, in 2D or in free 3D space.",
+    blurb: "An orb web you can pull, pluck and snip. In 3D, scale the same spider algorithm from a handful of threads to millions.",
     date: "2026-12-30",
     tag: "sim",
   },
