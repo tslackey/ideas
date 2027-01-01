@@ -10,7 +10,7 @@
     <title>Spiderweb · ideas</title>
     <meta
       name="description"
-      content="Pull, pluck and snip an orb web. The same probabilistic spider algorithm runs in 2D or in free 3D space."
+      content="Pull, pluck and snip an orb web, or scale the 3D web up to millions of silk threads."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -87,6 +87,15 @@
         z-index: 1;
       }
 
+      #gl {
+        z-index: 1;
+        display: none;
+      }
+
+      #web {
+        z-index: 2;
+      }
+
       canvas.is-pulling {
         cursor: grabbing;
       }
@@ -159,7 +168,7 @@
         z-index: 10;
         left: 0;
         right: 0;
-        bottom: calc(4.1rem + env(safe-area-inset-bottom, 0px));
+        bottom: calc(6.4rem + env(safe-area-inset-bottom, 0px));
         margin: 0;
         text-align: center;
         font-size: 0.76rem;
@@ -168,6 +177,99 @@
         color: rgba(243, 234, 214, 0.55);
         pointer-events: none;
         text-shadow: 0 1px 8px rgba(0, 0, 0, 0.45);
+      }
+
+      .scale {
+        position: fixed;
+        z-index: 10;
+        left: 50%;
+        bottom: calc(3.85rem + env(safe-area-inset-bottom, 0px));
+        transform: translateX(-50%);
+        width: min(420px, calc(100% - 1.6rem));
+        padding: 0.42rem 0.85rem 0.5rem;
+        border-radius: 16px;
+        background: var(--dock);
+        box-shadow:
+          inset 0 0 0 1px rgba(243, 234, 214, 0.14),
+          0 10px 28px -18px rgba(0, 0, 0, 0.8);
+        backdrop-filter: blur(12px);
+        pointer-events: auto;
+      }
+
+      .scale-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.6rem;
+        margin-bottom: 0.18rem;
+      }
+
+      .scale-row span {
+        font-size: 0.72rem;
+        font-weight: 650;
+        letter-spacing: 0.04em;
+        color: rgba(243, 234, 214, 0.78);
+      }
+
+      .scale-row .note {
+        font-weight: 550;
+        opacity: 0.62;
+        font-size: 0.68rem;
+      }
+
+      .scale,
+      .dock,
+      .idea-bar {
+        touch-action: manipulation;
+      }
+
+      .scale input[type="range"] {
+        width: 100%;
+        margin: 0;
+        accent-color: #f3ead6;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+
+      .grow-status {
+        position: fixed;
+        z-index: 12;
+        left: 50%;
+        top: 48%;
+        transform: translate(-50%, -50%);
+        width: min(280px, calc(100% - 2rem));
+        padding: 0.9rem 1rem 1rem;
+        border-radius: 16px;
+        background: rgba(8, 12, 10, 0.78);
+        box-shadow: inset 0 0 0 1px rgba(243, 234, 214, 0.14);
+        text-align: center;
+        pointer-events: none;
+      }
+
+      .grow-status[hidden] {
+        display: none;
+      }
+
+      .grow-status p {
+        margin: 0.45rem 0 0;
+        font-size: 0.78rem;
+        font-weight: 550;
+        letter-spacing: 0.03em;
+        color: rgba(243, 234, 214, 0.82);
+      }
+
+      .grow-bar {
+        height: 6px;
+        border-radius: 99px;
+        background: rgba(243, 234, 214, 0.12);
+        overflow: hidden;
+      }
+
+      .grow-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 99px;
+        background: #f3ead6;
       }
 
       @media (max-width: 560px) {
@@ -182,6 +284,10 @@
         .dock button {
           padding: 0.45rem 0.72rem;
           font-size: 0.8rem;
+        }
+
+        .caption {
+          bottom: calc(6.1rem + env(safe-area-inset-bottom, 0px));
         }
       }
 
@@ -205,6 +311,11 @@
           padding: 0.32rem 0.78rem;
           font-size: 0.8rem;
         }
+
+        .scale {
+          bottom: calc(3.15rem + env(safe-area-inset-bottom, 0px));
+          padding: 0.28rem 0.7rem 0.35rem;
+        }
       }
     </style>
   </head>
@@ -214,8 +325,27 @@
       <p class="hint" id="bar-hint">drag silk · tap to pluck</p>
       <span class="toy-name">Spiderweb</span>
     </nav>
+    <canvas id="gl" aria-hidden="true"></canvas>
     <canvas id="web" aria-label="Spiderweb simulation"></canvas>
     <p class="caption" id="caption">drag a thread · tap to pluck · snip to cut</p>
+    <div class="scale" id="scale-panel">
+      <div class="scale-row">
+        <span id="scale-label">320 threads</span>
+        <span class="note" id="scale-note">live silk</span>
+      </div>
+      <input
+        type="range"
+        id="scale"
+        min="0"
+        max="1000"
+        value="80"
+        aria-label="Silk count"
+      />
+    </div>
+    <div class="grow-status" id="grow-status" hidden>
+      <div class="grow-bar"><div class="grow-fill" id="grow-fill"></div></div>
+      <p id="grow-text">growing silk…</p>
+    </div>
     <div class="dock">
       <div class="seg" role="radiogroup" aria-label="Web dimension">
         <button type="button" role="radio" id="mode-plane" aria-checked="true">2D</button>
@@ -239,13 +369,20 @@
         const SILK = ["#efe6d2", "#f4ead8", "#f7f0de", "#e8dcc0", "#efd7a4", "#e9dfc8"];
 
         const canvas = document.getElementById("web");
-        const ctx = canvas.getContext("2d", { alpha: false });
+        const glCanvas = document.getElementById("gl");
+        const ctx = canvas.getContext("2d", { alpha: true });
         const caption = document.getElementById("caption");
         const barHint = document.getElementById("bar-hint");
         const btnPlane = document.getElementById("mode-plane");
         const btnSphere = document.getElementById("mode-sphere");
         const btnSnip = document.getElementById("snip");
         const btnNew = document.getElementById("anew");
+        const scaleEl = document.getElementById("scale");
+        const scaleLabel = document.getElementById("scale-label");
+        const scaleNote = document.getElementById("scale-note");
+        const growStatus = document.getElementById("grow-status");
+        const growFill = document.getElementById("grow-fill");
+        const growText = document.getElementById("grow-text");
 
         const reducedMq = window.matchMedia("(prefers-reduced-motion: reduce)");
         const coarseMq = window.matchMedia("(pointer: coarse)");
@@ -309,6 +446,16 @@
         let audioCtx = null;
         let captionTimer = 0;
         let weave = { active: false, order: [], i: 0, acc: 0, rate: 28 };
+        let scaleT = 0.08;
+        let viewOnly = false;
+        let gpu = null;
+        let gpuMesh = null;
+        let growWorker = null;
+        let growGen = 0;
+        let fpsEma = 60;
+        let lastSegCount = 0;
+        let gpuHub = [0, 0, 0];
+        let scaleTimer = 0;
 
         function mulberry32(a) {
           return function () {
@@ -479,6 +626,70 @@
           return mode === "3d";
         }
 
+        function maxSegments() {
+          return isCompact() ? 150000 : 2000000;
+        }
+
+        function physicsCap() {
+          return isCompact() ? 2500 : 8000;
+        }
+
+        function modeMaxSegments() {
+          return mode === "2d" ? (isCompact() ? 1800 : 4000) : maxSegments();
+        }
+
+        function segsFromT(t) {
+          const mn = 220;
+          const mx = modeMaxSegments();
+          return Math.round(mn * Math.pow(mx / mn, clamp(t, 0, 1)));
+        }
+
+        function formatCount(n) {
+          if (n >= 1000000) return (n / 1000000).toFixed(n >= 10000000 ? 0 : 1).replace(/\.0$/, "") + "M";
+          if (n >= 10000) return Math.round(n / 1000) + "k";
+          return String(n);
+        }
+
+        function paramsFromTarget(target, three) {
+          target = Math.max(80, target);
+          let n;
+          let rings;
+          if (!three) {
+            n = Math.round(8 + Math.log(target) * 1.15);
+            if (n < 8) n = 8;
+            if (n > 22) n = 22;
+            rings = Math.round(target / (2.15 * n));
+            if (rings < 8) rings = 8;
+            if (rings > 100) rings = 100;
+          } else {
+            n = Math.round(7 * Math.pow(target / 220, 0.36));
+            if (n < 8) n = 8;
+            if (n > 220) n = 220;
+            rings = Math.round(target / (1.95 * n));
+            if (rings < 6) rings = 6;
+            if (rings > 8000) rings = 8000;
+          }
+          return { n: n, rings: rings };
+        }
+
+        function targetSegs() {
+          return segsFromT(scaleT);
+        }
+
+        function updateScaleUi(actual) {
+          const n = actual != null ? actual : targetSegs();
+          lastSegCount = n;
+          const live = !viewOnly;
+          scaleLabel.textContent = formatCount(n) + " threads";
+          if (isCompact()) {
+            scaleNote.textContent = (live ? "live silk" : "view only") + " · phone cap " + formatCount(maxSegments());
+          } else {
+            scaleNote.textContent = live ? "live silk" : "view only";
+          }
+          btnSnip.disabled = viewOnly;
+          btnSnip.style.opacity = viewOnly ? "0.38" : "";
+        }
+
         function tourOrder(dirs) {
           const n = dirs.length;
           if (n <= 1) return [0];
@@ -610,7 +821,7 @@
           weave.active = true;
           weave.i = 0;
           weave.acc = 0;
-          weave.rate = 42;
+          weave.rate = Math.max(42, Math.round(springs.length / 10));
           rebuildAdj();
           placeSpider(twigs.length ? twigs[0] : hub);
           spider.mode = "idle";
@@ -655,15 +866,10 @@
         function buildOrbWeb() {
           clearWorld();
           nubs = [];
-          const compact = isCompact();
           const three = is3D();
-          let n = three ? (compact ? 9 : 12) : compact ? 10 : 12;
-          n += (rng() * 3) | 0;
-          if (n < 8) n = 8;
-          if (three && n > 14) n = 14;
-          if (!three && n > 15) n = 15;
-
-          const rings = three ? (compact ? 8 : 10) : compact ? 13 : 16;
+          const p = paramsFromTarget(targetSegs(), three);
+          const n = p.n;
+          const rings = p.rings;
           const dirs = sampleAnchorDirs(n);
           const order = tourOrder(dirs);
           const orderedDirs = [];
@@ -763,7 +969,7 @@
               } else {
                 link(grid[i][k], grid[j][k], kind, taut);
               }
-              if (three && rng() < 0.18 && i + 2 < n + 1) {
+              if (three && n < 80 && rng() < 0.18) {
                 link(grid[i][k], grid[(i + 2) % n][k], KIND.aux, 1.0);
               }
             }
@@ -941,6 +1147,333 @@
         function projectNode(n, out) {
           if (mode === "2d") return simToScreen2D(n.x, n.y, out);
           return project(n.x, n.y, n.z, out);
+        }
+
+        const KIND_RGB = [
+          [0.937, 0.902, 0.824],
+          [0.957, 0.918, 0.847],
+          [0.969, 0.941, 0.871],
+          [0.91, 0.863, 0.753],
+          [0.937, 0.843, 0.643],
+          [0.914, 0.875, 0.784],
+        ];
+
+        function compileShader(gl, type, src) {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, src);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            const log = gl.getShaderInfoLog(sh);
+            gl.deleteShader(sh);
+            throw new Error(log || "shader");
+          }
+          return sh;
+        }
+
+        function initGpu() {
+          if (gpu) return gpu.ok;
+          try {
+          const gl = glCanvas.getContext("webgl2", {
+            alpha: false,
+            antialias: false,
+            depth: true,
+            powerPreference: "high-performance",
+          });
+          if (!gl) {
+            gpu = { ok: false };
+            return false;
+          }
+          const vs = compileShader(
+            gl,
+            gl.VERTEX_SHADER,
+            [
+              "#version 300 es",
+              "in vec3 a_pos;",
+              "uniform vec3 u_cam;",
+              "uniform vec3 u_fwd;",
+              "uniform vec3 u_right;",
+              "uniform vec3 u_up;",
+              "uniform vec2 u_scale;",
+              "uniform float u_near;",
+              "uniform float u_far;",
+              "out float v_z;",
+              "void main() {",
+              "  vec3 rel = a_pos - u_cam;",
+              "  float cz = dot(rel, u_fwd);",
+              "  if (cz < u_near) cz = u_near;",
+              "  float cx = dot(rel, u_right);",
+              "  float cy = dot(rel, u_up);",
+              "  float ndcZ = (u_far + u_near) / (u_far - u_near) - (2.0 * u_far * u_near) / ((u_far - u_near) * cz);",
+              "  gl_Position = vec4(cx * u_scale.x, cy * u_scale.y, ndcZ * cz, cz);",
+              "  v_z = cz;",
+              "}",
+            ].join("\n")
+          );
+          const fs = compileShader(
+            gl,
+            gl.FRAGMENT_SHADER,
+            [
+              "#version 300 es",
+              "precision mediump float;",
+              "uniform vec4 u_color;",
+              "in float v_z;",
+              "out vec4 outColor;",
+              "void main() {",
+              "  float fog = clamp((v_z - 2.4) / 5.5, 0.0, 1.0);",
+              "  outColor = vec4(u_color.rgb * (1.0 - 0.55 * fog), u_color.a);",
+              "}",
+            ].join("\n")
+          );
+          const program = gl.createProgram();
+          gl.attachShader(program, vs);
+          gl.attachShader(program, fs);
+          gl.bindAttribLocation(program, 0, "a_pos");
+          gl.linkProgram(program);
+          if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            gpu = { ok: false };
+            return false;
+          }
+          gpu = {
+            ok: true,
+            gl: gl,
+            program: program,
+            vao: gl.createVertexArray(),
+            posBuf: gl.createBuffer(),
+            idxBuf: gl.createBuffer(),
+            uCam: gl.getUniformLocation(program, "u_cam"),
+            uFwd: gl.getUniformLocation(program, "u_fwd"),
+            uRight: gl.getUniformLocation(program, "u_right"),
+            uUp: gl.getUniformLocation(program, "u_up"),
+            uScale: gl.getUniformLocation(program, "u_scale"),
+            uNear: gl.getUniformLocation(program, "u_near"),
+            uFar: gl.getUniformLocation(program, "u_far"),
+            uColor: gl.getUniformLocation(program, "u_color"),
+            ranges: [],
+            indexCount: 0,
+          };
+          gl.bindVertexArray(gpu.vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER, gpu.posBuf);
+          gl.enableVertexAttribArray(0);
+          gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpu.idxBuf);
+          gl.bindVertexArray(null);
+          gl.enable(gl.DEPTH_TEST);
+          gl.depthFunc(gl.LEQUAL);
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+          gl.disable(gl.CULL_FACE);
+          return true;
+          } catch (err) {
+            gpu = { ok: false };
+            return false;
+          }
+        }
+
+        function resizeGpu() {
+          if (!gpu || !gpu.ok) return;
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          const w = Math.round(width * dpr);
+          const h = Math.round(height * dpr);
+          if (glCanvas.width !== w || glCanvas.height !== h) {
+            glCanvas.width = w;
+            glCanvas.height = h;
+          }
+          gpu.gl.viewport(0, 0, w, h);
+        }
+
+        function finishGpuMesh(msg) {
+          if (msg.gen !== growGen) return;
+          hideGrow();
+          if (!initGpu()) {
+            viewOnly = false;
+            glCanvas.style.display = "none";
+            buildOrbWeb();
+            updateCamera();
+            updateScaleUi(springs.length);
+            return;
+          }
+          lastSegCount = msg.segmentCount | 0;
+          gpuMesh = msg;
+          updateScaleUi(lastSegCount);
+          glCanvas.style.display = "block";
+          showGrow(0.95, "GPU upload");
+          const gl = gpu.gl;
+          gl.bindBuffer(gl.ARRAY_BUFFER, gpu.posBuf);
+          gl.bufferData(gl.ARRAY_BUFFER, msg.positions, gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpu.idxBuf);
+          gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, msg.indices.byteLength, gl.STATIC_DRAW);
+          gpu.ranges = msg.ranges || [];
+          gpu.indexCount = 0;
+          const step = gpuIsSoftware() ? 65536 : 524288;
+          let offset = 0;
+          function pump() {
+            if (msg.gen !== growGen) return;
+            const end = Math.min(offset + step, msg.indices.length);
+            if (end > offset) {
+              gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpu.idxBuf);
+              gl.bufferSubData(
+                gl.ELEMENT_ARRAY_BUFFER,
+                offset * 4,
+                msg.indices.subarray(offset, end)
+              );
+              offset = end;
+              gpu.indexCount = offset;
+              showGrow(0.95 + 0.05 * (offset / msg.indices.length), "GPU upload");
+            }
+            if (offset < msg.indices.length) {
+              requestAnimationFrame(pump);
+              return;
+            }
+            gpuMesh = msg;
+            clearWorld();
+            const h = msg.hub || [0, 0, 0];
+            gpuHub = h;
+            hub = addNode(h[0], h[1], h[2], { mass: 1.35 });
+            placeSpider(hub);
+            lastSegCount = msg.segmentCount | 0;
+            updateScaleUi(lastSegCount);
+            hideGrow();
+            setCaption(formatCount(lastSegCount) + " threads in space");
+          }
+          requestAnimationFrame(pump);
+        }
+
+        function gpuRendererName() {
+          if (!gpu || !gpu.ok) return "";
+          const gl = gpu.gl;
+          const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+          const a = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+          const b = String(gl.getParameter(gl.RENDERER) || "");
+          return a + " " + b;
+        }
+
+        function gpuIsSoftware() {
+          return /swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(gpuRendererName());
+        }
+
+        function drawGpuWeb() {
+          if (!gpu || !gpu.ok) return;
+          const gl = gpu.gl;
+          resizeGpu();
+          gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+          gl.clearColor(0.027, 0.039, 0.047, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+          if (!gpu.indexCount) return;
+          if (gpu.indexCount > 400000) gl.disable(gl.BLEND);
+          else gl.enable(gl.BLEND);
+          gl.useProgram(gpu.program);
+          gl.uniform3f(gpu.uCam, camX, camY, camZ);
+          gl.uniform3f(gpu.uFwd, fwdX, fwdY, fwdZ);
+          gl.uniform3f(gpu.uRight, rightX, rightY, rightZ);
+          gl.uniform3f(gpu.uUp, upX, upY, upZ);
+          gl.uniform2f(gpu.uScale, (2 * projF) / width, (2 * projF) / height);
+          gl.uniform1f(gpu.uNear, 0.08);
+          gl.uniform1f(gpu.uFar, 24);
+          gl.bindVertexArray(gpu.vao);
+          const ranges = gpu.ranges.length ? gpu.ranges : [{ kind: 4, start: 0, count: gpu.indexCount }];
+          const batch = gpuIsSoftware() ? 80000 : 500000;
+          for (let i = 0; i < ranges.length; i++) {
+            const r = ranges[i];
+            if (!r.count) continue;
+            const rgb = KIND_RGB[r.kind] || KIND_RGB[4];
+            const a = gpu.indexCount > 400000 ? 1 : r.kind === 4 ? 0.42 : r.kind === 2 ? 0.7 : 0.82;
+            gl.uniform4f(gpu.uColor, rgb[0], rgb[1], rgb[2], a);
+            let left = r.count;
+            let off = r.start;
+            while (left > 0) {
+              const n = left > batch ? batch : left;
+              gl.drawElements(gl.LINES, n, gl.UNSIGNED_INT, off * 4);
+              left -= n;
+              off += n;
+            }
+          }
+          gl.bindVertexArray(null);
+        }
+
+        function showGrow(p, stage) {
+          growStatus.hidden = false;
+          growFill.style.width = Math.round(clamp(p, 0, 1) * 100) + "%";
+          growText.textContent = stage ? "growing " + stage + "…" : "growing silk…";
+        }
+
+        function hideGrow() {
+          growStatus.hidden = true;
+        }
+
+        function ensureWorker() {
+          if (growWorker) return growWorker;
+          growWorker = new Worker("grow-web.js");
+          growWorker.onmessage = onGrowMessage;
+          growWorker.onerror = function () {
+            setCaption("could not grow that many threads");
+            hideGrow();
+          };
+          return growWorker;
+        }
+
+        function onGrowMessage(e) {
+          const msg = e.data || {};
+          if (msg.gen !== growGen) return;
+          if (msg.type === "progress") {
+            showGrow(msg.p || 0, msg.stage);
+            return;
+          }
+          if (msg.type === "error") {
+            hideGrow();
+            setCaption("grow failed — try a smaller web");
+            return;
+          }
+          if (msg.type !== "done") return;
+          showGrow(0.92, "GPU mesh");
+          requestAnimationFrame(function () {
+            finishGpuMesh(msg);
+          });
+        }
+
+        function startGpuGrow(target) {
+          growGen += 1;
+          const gen = growGen;
+          const p = paramsFromTarget(target, true);
+          viewOnly = true;
+          snipOn = false;
+          btnSnip.setAttribute("aria-pressed", "false");
+          canvas.classList.remove("is-snip");
+          showGrow(0.02, "silk");
+          if (!initGpu()) {
+            hideGrow();
+            viewOnly = false;
+            glCanvas.style.display = "none";
+            buildOrbWeb();
+            updateScaleUi(springs.length);
+            setCaption("this browser cannot draw millions of threads");
+            return;
+          }
+          glCanvas.style.display = "block";
+          if (springs.length) {
+            clearWorld();
+            hub = addNode(0, 0, 0, { mass: 1.35 });
+            placeSpider(hub);
+          }
+          try {
+            ensureWorker().postMessage({
+              type: "build",
+              gen: gen,
+              seed: seed,
+              is3d: true,
+              n: p.n,
+              rings: p.rings,
+              target: target,
+            });
+          } catch (err) {
+            hideGrow();
+            setCaption("could not grow that many threads");
+          }
+        }
+
+        function stopGpuGrow() {
+          growGen += 1;
+          hideGrow();
+          glCanvas.style.display = "none";
         }
 
         function distPointSeg(px, py, ax, ay, bx, by) {
@@ -1419,7 +1952,8 @@
             caption.textContent = "";
             return;
           }
-          if (snipOn) caption.textContent = "touch a thread to snip it";
+          if (viewOnly) caption.textContent = "orbit · view only — lower silk to pull and snip";
+          else if (snipOn) caption.textContent = "touch a thread to snip it";
           else if (mode === "3d") caption.textContent = "drag silk to pull · empty-drag to orbit";
           else caption.textContent = "drag a thread · tap to pluck · snip to cut";
         }
@@ -1430,14 +1964,34 @@
           rng = mulberry32(seed);
           yaw = 0.42 + (rng() - 0.5) * 0.25;
           pitch = 0.3;
-          camDist = 3.55;
-          buildOrbWeb();
-          updateCamera();
+          const target = targetSegs();
+          camDist = mode === "3d" && target > 200000 ? 5.35 : mode === "3d" && target > 20000 ? 4.55 : 3.55;
+          viewOnly = mode === "3d" && target > physicsCap();
+          if (viewOnly && snipOn) {
+            snipOn = false;
+            btnSnip.setAttribute("aria-pressed", "false");
+          }
           btnPlane.setAttribute("aria-checked", mode === "2d" ? "true" : "false");
           btnSphere.setAttribute("aria-checked", mode === "3d" ? "true" : "false");
-          barHint.textContent = mode === "3d" ? "orbit · pull the silk" : "drag silk · tap to pluck";
-          setCaption(mode === "3d" ? "a spider in 3D space" : "an orb web");
+          barHint.textContent = viewOnly
+            ? "orbit · view only"
+            : mode === "3d"
+              ? "orbit · pull the silk"
+              : "drag silk · tap to pluck";
           canvas.classList.toggle("is-snip", snipOn);
+          updateScaleUi(target);
+          if (viewOnly) {
+            startGpuGrow(target);
+            updateCamera();
+            return;
+          }
+          stopGpuGrow();
+          viewOnly = false;
+          buildOrbWeb();
+          updateCamera();
+          lastSegCount = springs.length;
+          updateScaleUi(lastSegCount);
+          setCaption(mode === "3d" ? "a spider in 3D space" : "an orb web");
         }
 
         function layoutView() {
@@ -1455,6 +2009,7 @@
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
           layoutView();
           updateCamera();
+          resizeGpu();
         }
 
         function drawTwigs() {
@@ -1727,6 +2282,12 @@
         }
 
         function render() {
+          if (viewOnly) {
+            ctx.clearRect(0, 0, width, height);
+            drawGpuWeb();
+            drawSpider();
+            return;
+          }
           if (mode === "2d") drawPlaneBackground();
           else drawSphereBackground();
 
@@ -1760,18 +2321,23 @@
 
         function loop(ts) {
           if (!lastTs) lastTs = ts;
-          let dt = (ts - lastTs) / 1000;
+          const rawDt = (ts - lastTs) / 1000;
           lastTs = ts;
-          if (dt > 0.05) dt = 0.05;
+          const instFps = rawDt > 0.0002 ? 1 / rawDt : 60;
+          fpsEma = fpsEma * 0.9 + instFps * 0.1;
+          let dt = rawDt;
+          if (dt > 0.08) dt = 0.08;
           if (dt < 0) dt = 0;
           time += dt;
           if (captionTimer > 0) captionTimer -= dt;
           else if (!weave.active) idleCaption();
           if (mode === "3d") updateCamera();
-          updateWeave(dt);
-          stepPhysics(dt);
-          updateSpider(dt);
-          updateParticles(dt);
+          if (!viewOnly) {
+            updateWeave(dt);
+            stepPhysics(dt);
+            updateSpider(dt);
+            updateParticles(dt);
+          }
           render();
           requestAnimationFrame(loop);
         }
@@ -1823,6 +2389,11 @@
             py: e.clientY,
           };
           pointers.set(e.pointerId, p);
+
+          if (viewOnly && !(mode === "3d" && pointers.size >= 2)) {
+            startOrbit(p.id, p.x, p.y);
+            return;
+          }
 
           if (mode === "3d" && pointers.size >= 2) {
             endGrab(false, null);
@@ -1909,7 +2480,7 @@
             const d = Math.hypot(a.x - b.x, a.y - b.y) || 1;
             const mx = (a.x + b.x) * 0.5;
             const my = (a.y + b.y) * 0.5;
-            camDist = clamp(pinch.dist * (pinch.d / d), 2.35, 5.8);
+            camDist = clamp(pinch.dist * (pinch.d / d), 2.2, viewOnly ? 8.5 : 5.8);
             yaw = pinch.yaw - ((mx - pinch.mx) * 0.007);
             pitch = clamp(pinch.pitch + (my - pinch.my) * 0.0055, -1.15, 1.15);
             updateCamera();
@@ -1981,11 +2552,12 @@
           if (mode !== "3d") return;
           e.preventDefault();
           const dir = e.deltaY > 0 ? 1.08 : 0.92;
-          camDist = clamp(camDist * dir, 2.35, 5.8);
+          camDist = clamp(camDist * dir, 2.2, viewOnly ? 8.5 : 5.8);
           updateCamera();
         }
 
         function onDblClick(e) {
+          if (viewOnly) return;
           const hit = pickSpring(e.clientX, e.clientY);
           if (hit) {
             cutSpring(hit, false);
@@ -2035,6 +2607,10 @@
           if (mode !== "3d") newWeb("3d");
         });
         btnSnip.addEventListener("click", function () {
+          if (viewOnly) {
+            setCaption("lower the silk count to pull, pluck or snip");
+            return;
+          }
           snipOn = !snipOn;
           btnSnip.setAttribute("aria-pressed", snipOn ? "true" : "false");
           canvas.classList.toggle("is-snip", snipOn);
@@ -2050,6 +2626,10 @@
           else if (e.key === "2") newWeb("3d");
           else if (e.key === "r" || e.key === "R") newWeb(mode);
           else if (e.key === "x" || e.key === "X" || e.key === "c" || e.key === "C") {
+            if (viewOnly) {
+              setCaption("lower the silk count to pull, pluck or snip");
+              return;
+            }
             snipOn = !snipOn;
             btnSnip.setAttribute("aria-pressed", snipOn ? "true" : "false");
             canvas.classList.toggle("is-snip", snipOn);
@@ -2079,7 +2659,53 @@
           });
         }
 
+        scaleEl.addEventListener("input", function () {
+          scaleT = (+scaleEl.value || 0) / 1000;
+          updateScaleUi();
+          clearTimeout(scaleTimer);
+          scaleTimer = setTimeout(function () {
+            newWeb(mode);
+          }, 180);
+        });
+        scaleEl.addEventListener("change", function () {
+          scaleT = (+scaleEl.value || 0) / 1000;
+          clearTimeout(scaleTimer);
+          newWeb(mode);
+        });
+
+        window.__webStats = function () {
+          const live = springs.reduce(function (n, s) {
+            return n + (s.alive ? 1 : 0);
+          }, 0);
+          return {
+            mode: mode,
+            viewOnly: viewOnly,
+            segments: gpuMesh && viewOnly ? gpuMesh.segmentCount : springs.length,
+            alive: gpuMesh && viewOnly ? gpuMesh.segmentCount : live,
+            target: targetSegs(),
+            fps: Math.round(fpsEma * 10) / 10,
+            max: modeMaxSegments(),
+            physicsCap: physicsCap(),
+            compact: isCompact(),
+            gpu: !!(gpu && gpu.ok),
+            weaving: !!weave.active,
+            n: gpuMesh && viewOnly ? gpuMesh.n : null,
+            rings: gpuMesh && viewOnly ? gpuMesh.rings : null,
+            label: scaleLabel.textContent,
+            note: scaleNote.textContent,
+            snipDisabled: !!btnSnip.disabled,
+            glDisplay: glCanvas.style.display,
+          };
+        };
+        window.__setScaleT = function (t) {
+          scaleT = clamp(t, 0, 1);
+          scaleEl.value = String(Math.round(scaleT * 1000));
+          clearTimeout(scaleTimer);
+          newWeb(mode);
+        };
+
         resize();
+        scaleEl.value = String(Math.round(scaleT * 1000));
         newWeb("2d");
         requestAnimationFrame(loop);
       })();
